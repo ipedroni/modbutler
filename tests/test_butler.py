@@ -157,6 +157,56 @@ class Packages(unittest.TestCase):
                                        "r6/scripts/" + name: content})
         self.assertFalse(self.scan())
 
+    def test_base_installation(self):
+        plugins = {
+            "ArchiveXL": ["Bundle/ArchiveXL.archive", "Bundle/Migration.xl",
+                          "Bundle/PhotoModeScope.xl", "Bundle/Extra/OtherScope.xl"],
+            "Codeware": ["Scripts/Codeware." + part + ".reds" for part in
+                         ("Global", "Localization", "UI", "UI.TextInput")] + ["Scripts/Codeware.reds"],
+            "TweakXL": ["Data/ExtraFlats.dat", "Data/InheritanceMap.dat",
+                        "Scripts/TweakXL.Global.reds", "Scripts/TweakXL.reds"],
+        }
+        expected = {}
+        for mod, members in plugins.items():
+            root = "red4ext/plugins/" + mod + "/"
+            files = {root + member: member.encode() for member in members + [mod + ".dll"]}
+            self.add(mod, files=files)
+            expected.update(files)
+        compiler = {p: b"fixture" for p in ["engine/tools/scc.exe", "engine/tools/scc_lib.dll",
+                    "engine/config/base/scripts.ini", "r6/config/cybercmd/scc.toml"]}
+        self.add("redscript", files=compiler)
+        expected.update(compiler)
+        for tool in ("RED4ext", "CET"):
+            self.framework(tool)
+            expected.update({p: b"fixture" for p in b.FRAMEWORKS[tool][0]})
+        mods = self.scan()
+        self.assertEqual(len(mods), 6)
+        with self.assertRaisesRegex(ValueError, "exige redscript"):
+            b.plan(mods, ["Codeware", "RED4ext"])
+        b.generate(self.folder, self.game, list(mods), self.out, mods)
+        with ZipFile(self.out) as bundle:
+            self.assertEqual({p: bundle.read(p) for p in bundle.namelist()}, expected)
+        self.assertFalse((self.game / "red4ext").exists())
+        dest = self.game / "r6/config/cybercmd/scc.toml"
+        dest.parent.mkdir(parents=True)
+        dest.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "diferente"):
+            b.plan(self.scan(), ["redscript"])
+
+    def test_base_installation_boundaries(self):
+        plugin = "red4ext/plugins/Codeware/"
+        for index, path in enumerate(["Scripts/other.dll", "Data/bad.exe.dat", "Bundle/bad.exe",
+                                      "Other/x.reds", "Scripts/file.dat", "../escape.reds",
+                                      "Data/file.reds", "Bundle/../../x.archive"]):
+            self.add(str(index), files={plugin + "Codeware.dll": "fixture", plugin + path: "x"})
+        self.add("WrongOwner", files={plugin + "Codeware.dll": "fixture",
+                                     "red4ext/plugins/TweakXL/Data/a.dat": "x"})
+        self.add("Isolated", files={"r6/config/cybercmd/scc.toml": "x"})
+        self.add("Unrelated", files={"engine/tools/scc.exe": "x",
+                                    "engine/config/base/scripts.ini": "x",
+                                    "r6/config/cybercmd/other.toml": "x"})
+        self.assertFalse(self.scan())
+
     def test_cli(self):
         self.add("A")
         self.add("B")

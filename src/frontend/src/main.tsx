@@ -183,7 +183,7 @@ function App(){
     {install&&review.length>0&&<details className="review" open={!visible.length}>
       <summary>Fora da seleção ({review.length}) · Ver motivos</summary>
       <p>O Mod Butler deixou cada ZIP de fora para evitar uma instalação incompleta. Os arquivos originais continuam intactos.</p>
-      {review.map(i=><div key={i.name}><strong>{i.name}</strong><p>{i.reason}</p></div>)}
+      {review.map(i=><div key={i.name}><strong>{i.name}</strong>{i.reason.includes("\n")?<details><summary>Ver caminhos e motivos</summary><p className="whitespace-pre-line">{i.reason}</p></details>:<p>{i.reason}</p>}</div>)}
     </details>}
     {!install&&<p className="alert">A retirada de arquivos ainda está desativada. Você pode conferir os arquivos encontrados.</p>}
     {!visible.length&&install&&review.length?null:!visible.length?<Card className="empty">

@@ -102,6 +102,13 @@ def data_folders(keys):
     return folders
 
 
+PLUGIN_CONTENT = {
+    "bundle": frozenset({"archive", "xl"}),
+    "scripts": frozenset({"reds"}),
+    "data": frozenset({"dat"}),
+}
+
+
 def classify(key, folders, extra):
     if ACTIVE_SUFFIX.search(key.rsplit("/", 1)[-1].rsplit(".", 1)[0]):
         return "blocked"
@@ -114,6 +121,11 @@ def classify(key, folders, extra):
         if prefix + name not in folders or not rest:
             return "unowned"
         leaf = rest.rsplit("/", 1)[-1]
+        if prefix == "red4ext/plugins/":
+            section, _, relative = rest.partition("/")
+            stem, _, suffix = leaf.rpartition(".")
+            if relative and stem and suffix in PLUGIN_CONTENT.get(section, ()):
+                return "data"
         if ACTIVE_SUFFIX.search(leaf):
             return "blocked"
         ext = leaf.rpartition(".")[2]
@@ -148,7 +160,7 @@ FRAMEWORKS = {
          r"bin/x64/(?:winmm|red4ext\.loader)\.pdb")),
     "redscript": (
         {"engine/tools/scc.exe", "engine/config/base/scripts.ini"},
-        (r"engine/tools/scc\.pdb", r"engine/tools/scc_lib\.dll")),
+        (r"engine/tools/scc\.pdb", r"engine/tools/scc_lib\.dll", r"r6/config/cybercmd/scc\.toml")),
 }
 ALIASES = {name.lower(): name for name in FRAMEWORKS}
 ALIASES.update({"cyber engine tweaks": "CET", "cyber_engine_tweaks": "CET"})
@@ -175,7 +187,7 @@ def requirements(files, declared):
         deps[name] = version
     evidence = {}
     for key, item in files.items():
-        if key.startswith("r6/scripts/") and key.endswith(".reds"):
+        if key.endswith(".reds") and key.startswith(("r6/scripts/", "red4ext/plugins/")):
             evidence["redscript"] = item[0]
         if key.startswith("red4ext/plugins/") and key.endswith(".dll"):
             evidence["RED4ext"] = item[0]
@@ -227,7 +239,7 @@ def inspect_zip(path, game):
         _, extra = framework_info(keys)
         check_tree(keys)
         folders = data_folders(keys)
-        unsupported = []
+        unsupported = {}
         for item in archive.infolist():
             name = item.orig_filename.replace("\\", "/")
             mode = stat.S_IFMT(item.external_attr >> 16)
@@ -244,7 +256,7 @@ def inspect_zip(path, game):
             if mode == stat.S_IFDIR or kind not in ("primary", "data"):
                 reason = {"outside": "destino não autorizado", "unowned": "sem entrada principal compatível na pasta",
                           "blocked": "tipo de arquivo não autorizado"}.get(kind, "pasta inválida")
-                unsupported.append(f"{name} ({reason})")
+                unsupported.setdefault(reason, []).append(name)
                 continue
             require(key not in files, f"Caminho duplicado: {name}")
             total += item.file_size
@@ -268,9 +280,13 @@ def inspect_zip(path, game):
                         and file_hash(dest) == sha)
             files[key] = (name, item.filename, item.file_size, sha, same)
     if unsupported:
-        examples = " · ".join(unsupported[:10])
-        suffix = f" e mais {len(unsupported) - 10}" if len(unsupported) > 10 else ""
-        raise ValueError(f"O Mod Butler ainda não reconhece estes caminhos ({len(unsupported)}): {examples}{suffix}")
+        groups = []
+        for reason, names in unsupported.items():
+            lines = [f"{reason.capitalize()} ({len(names)})", *names[:50]]
+            if len(names) > 50:
+                lines.append(f"Mais {len(names) - 50} caminhos com o mesmo motivo.")
+            groups.append("\n".join(lines))
+        raise ValueError("\n\n".join(groups))
     require(files, "ZIP vazio")
     return files
 

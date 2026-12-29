@@ -1,5 +1,11 @@
 # Histórico de versões do Mod Butler
 
+## v061 — 2026-12-29
+
+- Reconhece recursos, scripts e dados internos dos plugins RED4ext em Bundle, Scripts e Data. Inclui a configuração cybercmd do redscript junto com o compilador.
+- Registra nove mods como base de compatibilidade e mantém a verificação de conflitos no disco.
+- Agrupa caminhos bloqueados por motivo em uma lista expansível com até 50 exemplos por motivo.
+
 ## v060 — 2026-12-29
 
 - O leitor reconhece arquivos auxiliares de novos mods pela estrutura do próprio ZIP. As regras para código nativo, caminhos protegidos e conflitos continuam restritas.

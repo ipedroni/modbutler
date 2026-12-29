@@ -108,6 +108,12 @@ O manifesto também aceita CET, Cyber Engine Tweaks, RED4ext e redscript como id
 
 A primeira barra conta os ZIPs examinados, inclusive os rejeitados. A segunda conta os mods aceitos e mostra a origem da verificação. O percentual de cada etapa mede itens concluídos. Um arquivo grande pode demorar mais que os demais. A segunda etapa também inclui a análise local de mods sem ID do Nexus.
 
+### Instalação básica
+
+A base de compatibilidade inclui ACU, ArchiveXL, CET, Codeware, Cyberware-EX, Equipment-EX, RED4ext, redscript e TweakXL. A seleção continua individual. O suporte cobre os layouts testados e não garante que uma versão específica seja compatível com o jogo.
+
+Em plugins RED4ext reconhecidos, a DLL do próprio plugin permite incluir arquivos de Bundle (.archive e .xl), Scripts (.reds) e Data (.dat) no mesmo ZIP. Os scripts .reds exigem redscript. O pacote do compilador também aceita r6/config/cybercmd/scc.toml quando contém engine/tools/scc.exe e engine/config/base/scripts.ini.
+
 ### Arquivos auxiliares
 
 O leitor identifica as pastas de mods pelo conteúdo do mesmo ZIP, antes de conferir os complementos. A ordem das entradas não importa. Dentro de uma pasta identificada, aceita documentos, licenças, configurações, traduções, presets, imagens e fontes nos formatos definidos em DATA_TYPES e LICENSE em src/butler.py. Uma pasta não autoriza complementos em outra.
