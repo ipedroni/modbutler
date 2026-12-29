@@ -1,5 +1,11 @@
 # Histórico de versões do Mod Butler
 
+## v030 — 2026-12-29
+
+- O inicializador fecha o terminal após abrir o navegador. O botão Encerrar desliga o servidor. Sem sinal da interface por dez minutos, o servidor se encerra.
+- A consulta opcional ao Nexus Mods sugere a URL pelo ID do download ou pela ferramenta detectada. Confira o mod antes de aplicar a lista. A associação vale para o hash do ZIP durante a sessão.
+- Requisitos obrigatórios identificados complementam as verificações locais. Itens com observações, DLCs, requisitos externos e listas migradas exigem revisão manual. A consulta não comprova a versão do ZIP.
+
 ## v020 — 2026-12-29
 
 - A biblioteca reconhece CET, RED4ext e redscript pelos arquivos do pacote, mesmo quando o nome do ZIP inclui números, datas ou versões.

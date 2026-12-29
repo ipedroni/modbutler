@@ -1,6 +1,8 @@
 """Interface local do Mod Butler."""
 import json
 import secrets
+import subprocess
+import time
 import sys
 import webbrowser
 from datetime import datetime
@@ -9,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import butler as b
+import nexus
 
 DIST = Path(__file__).resolve().parent / "frontend" / "dist"
 TOKEN = secrets.token_urlsafe(32)
@@ -29,6 +32,8 @@ def choose():
 class Session:
     def __init__(self):
         self.mods = {}
+        self.confirmed = {}
+        self.pending = {}
         self.id = None
 
     def call(self, action, data):
@@ -45,13 +50,16 @@ class Session:
                 b.independent(folder, game)
             issues = []
             mods = b.catalog(folder, game, rejected=issues)
-            self.mods, self.folder, self.game = mods, folder, game
+            self.pending.clear()
+            self.mods, self.folder, self.game = nexus.enrich(mods, self.confirmed), folder, game
             self.id = secrets.token_hex(12)
             cards = []
             for name, mod in mods.items():
                 files = list(mod["files"].values())
                 cards.append(dict(name=name, sha=mod["sha"], version=mod["version"], deps=mod["deps"],
                                   known=mod["known"], installed=mod["installed"],
+                                  suggestion=nexus.suggestion(name, mod["provides"]),
+                                  nexus=mod["nexus"], remote=mod["remote"],
                                   provides=mod["provides"], evidence=mod["evidence"],
                                   options={dep: list(b.candidates(mods, dep, version))
                                            for dep, version in mod["deps"].items()},
@@ -60,6 +68,26 @@ class Session:
                                   files=[f[0] for f in files], size=sum(f[2] for f in files)))
             return dict(id=self.id, mods=cards, issues=issues)
         b.require(self.id and data["id"] == self.id, "Verifique as pastas novamente.")
+        if action in ("lookup", "confirm"):
+            mod = self.mods[data["name"]]
+            sha = mod["sha"]
+            if action == "lookup":
+                self.pending.pop(sha, None)
+                info = nexus.lookup(data["url"])
+                self.pending[sha] = info
+                return info
+            info = self.pending.get(sha)
+            b.require(info and info["id"] == data["number"], "Consulte a URL novamente.")
+            old = self.confirmed.get(sha)
+            self.confirmed[sha] = info
+            try:
+                return self.call("scan", {"folder": self.folder, "game": self.game or ""})
+            except Exception:
+                if old:
+                    self.confirmed[sha] = old
+                else:
+                    self.confirmed.pop(sha, None)
+                raise
         selection = data["selection"]
         warnings = []
         entries = b.plan(self.mods, selection, warnings.append)
@@ -67,11 +95,16 @@ class Session:
             return dict(count=len(entries), warnings=warnings)
         b.require(action == "generate" and self.game, "Escolha a pasta do jogo.")
         output = self.folder / datetime.now().strftime("mod-butler-%Y%m%d-%H%M%S.zip")
-        b.generate(self.folder, self.game, selection, output, self.mods)
+        b.generate(self.folder, self.game, selection, output, self.mods,
+                   enrich=lambda mods: nexus.enrich(mods, self.confirmed))
         return {"output": str(output)}
 
 
 class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        if sys.stderr is not None:
+            super().log_message(*args)
+
     def respond(self, content, mime):
         self.send_response(200)
         self.send_header("Content-Type", mime)
@@ -104,18 +137,44 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers["Content-Length"])
             b.require(0 < length <= 128000, "Pedido inválido.")
-            result = self.server.session.call(self.path[1:], json.loads(self.rfile.read(length)))
+            data = json.loads(self.rfile.read(length))
+            if self.path in ("/close", "/ping"):
+                self.server.closing = self.path == "/close"
+                result = {}
+            else:
+                result = self.server.session.call(self.path[1:], data)
         except Exception as exc:
             result = {"error": str(exc)}
+        self.server.last = time.monotonic()
         self.respond(json.dumps(result).encode(), "application/json")
 
 
+def launch():
+    # O processo visível aguarda o endereço do servidor antes de abrir o navegador.
+    child = subprocess.Popen([str(Path(sys.executable).with_name("pythonw.exe")),
+                              "-I", "-B", __file__, "--background"],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, text=True)
+    with child.stdout:
+        url = child.stdout.readline().strip()
+    if not url.startswith("http://127.0.0.1:") or not webbrowser.open(url):
+        child.terminate()
+        raise RuntimeError("Não foi possível abrir o navegador.")
+
+
 if __name__ == "__main__":
+    if "--launch" in sys.argv:
+        launch()
+        sys.exit(0)
     with HTTPServer(("127.0.0.1", 0), Handler) as server:
         server.host = "127.0.0.1:" + str(server.server_port)
         server.session = Session()
         url = "http://" + server.host
         print(url, flush=True)
-        if "--no-browser" not in sys.argv:
+        if "--no-browser" not in sys.argv and "--background" not in sys.argv:
             webbrowser.open(url)
-        server.serve_forever()
+        server.timeout = 2
+        server.closing = False
+        server.last = time.monotonic()
+        while not server.closing and time.monotonic() - server.last < 600:
+            server.handle_request()

@@ -6,7 +6,7 @@ Comece pela [constituição](CONSTITUTION.md). A interface abre no navegador e c
 
 ## Abrir a interface
 
-Dê dois cliques em **modbutler.cmd**. O navegador abre automaticamente. Deixe a janela do Mod Butler aberta enquanto usa o aplicativo. Feche essa janela para encerrar. Para reconstruir após alterações, use `pwsh -File ./harness/iniciar.ps1 -Build`. A primeira compilação instala dependências do npm se necessário e importa a cópia local da coss ui pelo hash definido em harness/coss.py.
+Dê dois cliques em **modbutler.cmd**. O navegador abre automaticamente. O terminal fecha automaticamente. Clique em **Encerrar** no cabeçalho para desligar o servidor. Se você fechar a aba, o servidor encerra após dez minutos sem sinal da interface. Para reconstruir após alterações, use `pwsh -File ./harness/iniciar.ps1 -Build`. A primeira compilação instala dependências do npm se necessário e importa a cópia local da coss ui pelo hash definido em harness/coss.py.
 
 1. Escolha a pasta dos ZIPs e a raiz do jogo fictício ou cole os caminhos e clique em **Ler ZIPs**.
 2. Selecione os mods. Abra **Arquivos** para consultar os caminhos e o SHA-256 do ZIP. Confira as dependências e os avisos.
@@ -68,6 +68,14 @@ Para A.zip, coloque A.json ao lado dele. Este é um formato local experimental. 
 ```
 
 Use "requires": {} somente se confirmou que não há requisitos obrigatórios. Sem declaração, o terminal avisa que a verificação está incompleta e permite gerar o ZIP. Não há descoberta automática de requisitos nem autenticação do autor do manifesto. Mantenha o ZIP de uma dependência instalada no catálogo para que o programa possa conferir os arquivos.
+
+### Conferir no Nexus Mods
+
+No cartão do ZIP, abra **Conferir no Nexus Mods**. Revise a URL sugerida ou cole a página do mod. Clique em **Consultar Nexus**. Apenas os IDs públicos do jogo e do mod seguem para a [API GraphQL oficial](https://graphql.nexusmods.com/). O site pode registrar o endereço IP da conexão. A busca por nome local não envia dados.
+
+Confira o título e a lista antes de clicar em **Confirmar mod**. Durante a sessão, o servidor associa a página ao SHA-256 do ZIP. Se faltar um requisito, confirme também a página do ZIP correspondente. CET, RED4ext, redscript, ArchiveXL, Codeware e TweakXL usam identificação estrutural. O programa não baixa dependências.
+
+O aplicativo aplica requisitos internos sem ressalvas do modelo de requisitos legado. Itens com notas do autor, requisitos externos, DLCs e listas migradas são para revisão manual. A página do mod pode abranger várias versões ou arquivos diferentes. Confirme se os requisitos se aplicam ao seu download. O terminal de linha de comando mantém apenas a análise local.
 
 ### CET, RED4ext e redscript
 

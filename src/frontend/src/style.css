@@ -44,3 +44,7 @@ footer{position:fixed;bottom:0;left:0;right:0;border-top:1px solid var(--border)
 .review summary{color:var(--primary);font-weight:600}
 .review>div{margin-top:10px;border-top:1px solid var(--border);padding-top:10px;color:var(--foreground)}
 .review>p{margin-top:8px}
+.nexus>*,.nexus>div>*{margin-top:8px}
+.nexus summary{margin-top:0}
+.nexus a{display:block;color:var(--primary);text-decoration:underline}
+@media(max-width:560px){header .local{display:none}header button{margin-left:auto}}

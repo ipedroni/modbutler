@@ -129,6 +129,8 @@ def requirements(files, declared):
 def candidates(mods, name, version):
     for key, mod in mods.items():
         matches = name in mod["provides"] if name in FRAMEWORKS else key == name
+        if name.startswith("Nexus #"):
+            matches = name[7:] in mod.get("ids", [])
         if matches and (version == "*" or version == mod["version"]):
             yield key
 
@@ -283,13 +285,15 @@ def plan(mods, selection, report=print):
     return entries
 
 
-def generate(folder, game, selection, output, preview):
+def generate(folder, game, selection, output, preview, enrich=None):
     require(selection and re.fullmatch(r"mod-butler-[a-zA-Z0-9_-]+\.zip", output.name),
             "Selecione mods e use um nome como mod-butler-01.zip")
     parent = local(output.parent)
     independent(parent, game)
     require(not os.path.lexists(output), "Escolha um novo nome de saída")
     mods = catalog(folder, game)
+    if enrich:
+        mods = enrich(mods)
     entries = plan(mods, selection)
     require(mods == preview,
             "Catálogo alterado. Confira a seleção novamente.")

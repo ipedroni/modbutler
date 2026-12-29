@@ -11,7 +11,8 @@ import './style.css'
 
 declare const __APP_VERSION__: string
 
-type Mod = {name:string;provides:string[];options:Record<string,string[]>;evidence:Record<string,string>;sha:string;version:string|null;deps:Record<string,string>;known:boolean;installed:boolean;changed:boolean;found:number;files:string[];size:number}
+type Nexus={id:string;name:string;url:string;partial:boolean;rows:{name:string;id:string|null;notes:string|null;enforce:boolean}[]}
+type Mod = {name:string;suggestion:string;nexus:Nexus|null;remote:Record<string,string>;provides:string[];options:Record<string,string[]>;evidence:Record<string,string>;sha:string;version:string|null;deps:Record<string,string>;known:boolean;installed:boolean;changed:boolean;found:number;files:string[];size:number}
 type Scan = {id:string;mods:Mod[];issues:{name:string;reason:string}[]}
 type Plan = {count:number;warnings:string[];error?:string}
 async function request<T>(action:string,data:object):Promise<T>{
@@ -20,6 +21,41 @@ async function request<T>(action:string,data:object):Promise<T>{
   const result=await res.json()
   if(result.error) throw Error(result.error)
   return result
+}
+function NexusPanel({mod,scanId,disabled,apply}:{mod:Mod;scanId:string;disabled:boolean;apply:(s:Scan)=>void}){
+  const [url,setUrl]=useState(mod.nexus?.url||mod.suggestion)
+  const [preview,setPreview]=useState<Nexus>()
+  const [waiting,wait]=useState(false)
+  const [message,setMessage]=useState('')
+  const info=preview??mod.nexus
+  async function consult(confirm=false){
+    wait(true);setMessage('')
+    try{
+      if(confirm&&preview){
+        apply(await request<Scan>('confirm',{id:scanId,name:mod.name,number:preview.id}))
+      }else{
+        setPreview(undefined)
+        setPreview(await request<Nexus>('lookup',{id:scanId,name:mod.name,url}))
+      }
+    }catch(e){setMessage((e as Error).message+' Confira a URL do mod.')}
+    finally{wait(false)}
+  }
+  return <details className="nexus">
+    <summary>{mod.nexus?'Nexus · '+mod.nexus.name:'Conferir no Nexus Mods'}</summary>
+    <p>Envia ao Nexus apenas os IDs do jogo e do mod. A confirmação vale até encerrar o aplicativo.</p>
+    <Input aria-label={'URL do Nexus para '+mod.name} placeholder="Cole a URL do mod" value={url} disabled={waiting||disabled}
+      onChange={e=>{setUrl(e.target.value);setPreview(undefined);setMessage('')}}/>
+    <Button variant="outline" disabled={waiting||disabled} onClick={()=>consult()}>{waiting?'Aguarde…':'Consultar Nexus'}</Button>
+    {message&&<p role="alert" className="warn">{message}</p>}
+    {info&&<div>
+      <a href={info.url} rel="noreferrer" target="_blank">{info.name} ↗</a>
+      {info.partial&&<p className="warn">Lista possivelmente incompleta. Confira a página do mod.</p>}
+      {!info.rows.length&&<p>A consulta não retornou requisitos.</p>}
+      {info.rows.map((r,i)=><p key={i}>{r.name} · {r.enforce?'obrigatório':'conferir manualmente'} {r.notes}</p>)}
+      {preview&&<><p>Esta página corresponde ao ZIP? Confirme para aplicar os requisitos obrigatórios.</p>
+        <Button disabled={waiting||disabled} onClick={()=>consult(true)}>Confirmar mod</Button></>}
+    </div>}
+  </details>
 }
 function App(){
   const [paths,setPaths]=useState({folder:'',game:''})
@@ -75,6 +111,13 @@ function App(){
       setOutput(result.output)
     })
   }
+  const [closed,setClosed]=useState(false)
+  useEffect(()=>{
+    if(closed)return
+    const timer=setInterval(()=>{request("ping",{}).catch(()=>{})},60000)
+    return ()=>clearInterval(timer)
+  },[closed])
+  if(closed)return <main className="wrap"><h1>Mod Butler encerrado</h1><p>Você pode fechar esta aba.</p></main>
   const editable=!!(install&&!busy)
   const status=busy||error||(install&&plan?.error)||''
   const panel=<>
@@ -108,17 +151,21 @@ function App(){
           const installed=options.find(k=>mods.some(d=>d.name===k&&d.installed))
           const satisfied=installed||(install&&chosen)
           return <div key={n}>
-            <p className={satisfied?'':'warn'}>Requer {n}{v==='*'?'':' '+v} · {installed?'no disco':satisfied?'na seleção':'pendente'}</p>
-            <p>{m.evidence[n]?'Detectado em '+m.evidence[n]:'Declarado no manifesto'}</p>
+            <p className={satisfied?'':'warn'}>Requer {m.remote[n]||n}{v==='*'?'':' '+v} · {installed?'no disco':satisfied?'na seleção':'pendente'}</p>
+            <p>{m.remote[n]?"Nexus Mods · "+n:m.evidence[n]?'Detectado em '+m.evidence[n]:'Declarado no manifesto'}</p>
             {!satisfied&&install&&(!options.length?<p>Inclua o ZIP compatível na pasta e verifique novamente.</p>:options.map(k=>
-              <Button key={k} title={k} variant="outline" disabled={!editable} onClick={()=>change([...selection,k])}>Selecionar {options.length===1?n:k}</Button>))}
+              <Button key={k} title={k} variant="outline" disabled={!editable} onClick={()=>change([...selection,k])}>Selecionar {options.length===1?(m.remote[n]||n):k}</Button>))}
           </div>
         })}
+        {install&&scan&&<NexusPanel key={scan.id} mod={m} scanId={scan.id} disabled={!!busy} apply={next=>{
+          change(selection.filter(n=>next.mods.some(d=>d.name===n&&d.sha===mods.find(x=>x.name===n)?.sha)))
+          setScan(next);setTime(new Date().toLocaleTimeString("pt-BR"))
+        }}/>}
         <details><summary>Arquivos ({m.files.length})</summary>{m.files.map(f=><div key={f}>{f}</div>)}<p>SHA-256 do ZIP</p><code>{m.sha}</code></details>
       </Card>
     })}</section>}
   </>
-  return <><header><div className="wrap row"><span className="logo"><Layers3/></span><b>Mod Butler <small>{__APP_VERSION__}</small></b><span className="game">Cyberpunk 2077</span><span className="local"><ShieldCheck/>Somente local</span></div></header>
+  return <><header><div className="wrap row"><span className="logo"><Layers3/></span><b>Mod Butler <small>{__APP_VERSION__}</small></b><span className="game">Cyberpunk 2077</span><span className="local"><ShieldCheck/>Servidor local</span><Button variant="outline" disabled={!!busy} onClick={()=>run("Encerrando…",async()=>{await request("close",{});setClosed(true)})}>Encerrar</Button></div></header>
     <main className="wrap">
       <Tabs value={tab} onValueChange={v=>{setTab(String(v));search('')}}>
         <div className="bar"><h1>Biblioteca de mods</h1><TabsList aria-label="Operação"><TabsTab value="install">Instalar</TabsTab><TabsTab value="remove">Desinstalar</TabsTab></TabsList></div>
