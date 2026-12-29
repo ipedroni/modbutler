@@ -101,7 +101,29 @@ footer{position:fixed;bottom:0;left:0;right:0;border-top:1px solid var(--border)
 .nexus>*+*{margin-top:8px}
 .nexus>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .nexus a{display:block;color:var(--primary);text-decoration:underline}
-@media(max-width:560px){header .local{display:none}header button{margin-left:auto}}
+.theme-toggle{display:flex;align-items:center;gap:6px;color:var(--muted-foreground);cursor:pointer}
+.theme-toggle svg{width:16px;height:16px}
+.theme-toggle [role=switch]{cursor:pointer}
+.theme-toggle [data-unchecked][role=switch]{background:#707783}
+.dark .theme-toggle svg:last-child,.light .theme-toggle svg:first-child{color:var(--primary)}
+.shutdown{cursor:pointer;transition:background-color .15s,color .15s,border-color .15s}
+header .shutdown:enabled:is(:hover,:focus-visible){background:#53252c;color:#ffd7db;border-color:#ea838d}
+:root.dark{color-scheme:dark}
+:root.light{color-scheme:light;--font-sans:"Segoe UI",sans-serif;--background:#f4f5f7;--foreground:#191c21;--card:#fff;--card-foreground:#191c21;--border:#d5dae1;--primary:#855400;--primary-foreground:#fff;--ring:#966100;--muted:#e9ecf0;--muted-foreground:#535c69;--input:#c7cdd5}
+.light header,.light footer{background:#fff}
+.light .logo,.light .generate:enabled{background:#ffd360;color:#221b09}
+.light .generate:enabled:hover{background:#ffca3d}
+.light header .shutdown:enabled:is(:hover,:focus-visible){background:#ffebec;color:#a41d32;border-color:#d95a70}
+.light .mark,.light .alert{background:#fff1d3}
+.light .alert,.light .warn{color:#784700}
+.light .mod.selected{background:#fff8e5;border-color:#af7707}
+.light .success{background:#def6ea;color:#165537}
+.light .mod-body .file-group.conflict{background:#fff2f3}
+.light .file-conflict .alert{background:#ffe1e4}
+.light .file-conflict :is(.alert,svg),.light .file-conflict>span>span{color:#9e1b31}
+@media(max-width:620px){header .local{display:none}.theme-toggle{margin-left:auto}header .row{gap:7px;font-size:16px}}
+@media(max-width:400px){.theme-toggle svg{display:none}header .logo{width:30px;height:30px}header .shutdown{padding-inline:8px}}
+@media(max-width:350px){header .logo{display:none}}
 .reading{padding:16px 20px;gap:8px;margin-bottom:16px;font-variant-numeric:tabular-nums}
 .reading p{overflow-wrap:anywhere}
 .reading [data-slot=progress-indicator]{height:100%}

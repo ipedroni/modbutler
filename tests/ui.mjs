@@ -59,6 +59,25 @@ try{
  assert.equal(await page.locator('header b').innerText(), 'Mod Butler '+version)
  assert.equal(await page.title(), 'Mod Butler '+version+' · Cyberpunk 2077')
  const button=name=>page.getByRole('button',{name,exact:true})
+ const theme=page.getByRole('switch',{name:'Tema escuro'})
+ assert.equal(await theme.isChecked(),false)
+ assert.equal((await page.request.get(new URL('/modbutler.ico',url).href)).status(),200)
+ for(const dark of [false,true]){
+   assert.equal(await theme.isChecked(),dark)
+   const close=button('Encerrar')
+   await page.mouse.move(0,0)
+   await page.waitForTimeout(220)
+   const before=await close.evaluate(el=>getComputedStyle(el).backgroundColor)
+   await close.hover()
+   await page.waitForTimeout(220)
+   assert.notEqual(await close.evaluate(el=>getComputedStyle(el).backgroundColor),before)
+   if(!dark){
+     await Promise.all([page.waitForResponse(r=>r.url().endsWith('/theme')),theme.click()])
+     await page.reload()
+   }
+ }
+ await theme.click()
+ await page.mouse.move(0,0)
  assert(await button('Gerar ZIP').isDisabled())
  await page.locator('#folder').fill(resolve(root,'Mods'))
  await page.locator('#game').fill(resolve(root,'Game'))
@@ -75,6 +94,7 @@ try{
  await progress.waitFor({state:'detached'})
  async function checkGrid(width,columns){
    await page.setViewportSize({width,height:900})
+   assert(await page.locator('header .row').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
    const cards=await page.locator('.mod').evaluateAll(nodes=>nodes.map(n=>{
      const box=n.getBoundingClientRect(), body=n
      return [box.x,box.width,box.height,body.scrollWidth<=body.clientWidth+1]

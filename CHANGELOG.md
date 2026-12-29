@@ -1,5 +1,11 @@
 # Histórico de versões do Mod Butler
 
+## v101 — 2026-12-29
+
+- Tema claro por padrão e seletor de tema na barra superior. A escolha fica salva neste computador.
+- O botão Encerrar ganha destaque ao passar o mouse ou receber foco pelo teclado.
+- A aba do navegador e o atalho do Windows usam o ícone do Mod Butler.
+
 ## v100 — 2026-12-29
 
 - A aba Desinstalar permite revisar, confirmar e desfazer retiradas de arquivos verificados em pastas de mods. Arquivos compartilhados, alterados e protegidos ficam no disco.

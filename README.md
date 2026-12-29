@@ -6,6 +6,10 @@ Comece pela [constituição](CONSTITUTION.md). A interface abre no navegador e c
 
 ## Abrir a interface
 
+Para criar o atalho com ícone na Área de Trabalho do Windows, rode `pwsh -File ./harness/atalho.ps1` na pasta do projeto. O atalho aponta para `modbutler.cmd` e usa `src/frontend/public/modbutler.ico`. O ícone reproduz o símbolo Layers da biblioteca Lucide, com licença em `src/frontend/public/lucide-LICENSE.txt`.
+
+Use o interruptor na barra superior para alternar entre os temas claro e escuro. A primeira abertura usa o tema claro. A escolha fica salva no computador, mesmo ao esquecer as pastas.
+
 Dê dois cliques em **modbutler.cmd**. O navegador abre automaticamente. O terminal fecha automaticamente. Clique em **Encerrar** no cabeçalho para desligar o servidor. Se você fechar a aba, o servidor encerra após dez minutos sem sinal da interface. Para reconstruir após alterações, use `pwsh -File ./harness/iniciar.ps1 -Build`. A primeira compilação instala dependências do npm se necessário e importa a cópia local da coss ui pelo hash definido em harness/coss.py.
 
 1. Escolha a pasta dos ZIPs e a raiz do jogo fictício ou cole os caminhos e clique em **Ler ZIPs**.
@@ -34,6 +38,7 @@ Na primeira leitura válida de ZIPs pela interface, o Mod Butler cria a pasta `%
 | Tabela | Conteúdo |
 |---|---|
 | folders | Últimos caminhos válidos dos ZIPs e do jogo. A pasta do jogo pode ficar em branco. |
+| appearance | Último tema escolhido na barra superior. |
 | verified_files | Instalação, hash do pacote, ID do mod, caminhos, tamanhos e SHA-256 verificados. Os registros são independentes das preferências de pastas. |
 | associations | Associações por SHA-256, dados públicos do Nexus, requisitos e horário da consulta. |
 | inventory | Pacotes verificados, requisitos e estado de retirada por instalação. |

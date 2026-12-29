@@ -174,6 +174,16 @@ class Associations:
                 result.setdefault((path, size, digest), set()).add(owner)
             return result
 
+    def theme(self, value=None):
+        if value is None and not self.path.exists():
+            return "light"
+        with closing(self.connect()) as db, db:
+            db.execute("CREATE TABLE IF NOT EXISTS appearance(id INTEGER PRIMARY KEY, theme TEXT)")
+            if value in ("light", "dark"):
+                db.execute("INSERT OR REPLACE INTO appearance VALUES(1,?)", (value,))
+            row = db.execute("SELECT theme FROM appearance WHERE id=1").fetchone()
+            return "dark" if row == ("dark",) else "light"
+
     def folders(self):
         if not self.path.exists():
             return None

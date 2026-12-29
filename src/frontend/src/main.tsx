@@ -1,6 +1,8 @@
 import React, {useEffect, useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Button} from '@coss/ui/components/button'
+import {Switch} from '@coss/ui/components/switch'
+import {Sun,Moon} from 'lucide-react'
 import {Card} from '@coss/ui/components/card'
 import {Input} from '@coss/ui/components/input'
 import {Spinner} from '@coss/ui/components/spinner'
@@ -137,6 +139,17 @@ function ModFiles({files,conflicts}:{files:string[];conflicts?:Record<string,str
 }
 
 function App(){
+  const [dark,setDark]=useState(document.documentElement.classList.contains('dark'))
+  const [savingTheme,setSavingTheme]=useState(false)
+  async function toggleTheme(next:boolean){
+    const theme=next?'dark':'light'
+    document.documentElement.classList.toggle('dark',next)
+    document.documentElement.classList.toggle('light',!next)
+    setDark(next);setSavingTheme(true)
+    try{await request('theme',{theme})}
+    catch{setError('Não foi possível salvar o tema. A mudança vale só para esta aba.')}
+    finally{setSavingTheme(false)}
+  }
   const [paths,setPaths]=useState({folder:'',game:''})
   const [scan,setScan]=useState<Scan>()
   const [associating,setAssociating]=useState(false)
@@ -327,7 +340,14 @@ function App(){
       </Card>
     })}</section>}
   </>
-  return <><ScrollArea className="library-scroll"><header><div className="wrap row"><span className="logo"><Layers3/></span><b>Mod Butler <small>{__APP_VERSION__}</small></b><span className="game">Cyberpunk 2077</span><span className="local"><ShieldCheck/>Servidor local</span><Button variant="outline" disabled={!!busy||!!reading||associating} onClick={()=>run("Encerrando…",async()=>{await request("close",{});setClosed(true)})}>Encerrar</Button></div></header>
+  return <><ScrollArea className="library-scroll"><header><div className="wrap row">
+    <span className="logo"><Layers3/></span><b>Mod Butler <small>{__APP_VERSION__}</small></b>
+    <span className="game">Cyberpunk 2077</span><span className="local"><ShieldCheck/>Servidor local</span>
+    <label className="theme-toggle" title={dark?'Usar tema claro':'Usar tema escuro'}>
+      <Sun aria-hidden="true"/><Switch aria-label="Tema escuro" checked={dark} disabled={savingTheme} onCheckedChange={toggleTheme}/><Moon aria-hidden="true"/>
+    </label>
+    <Button className="shutdown" variant="outline" disabled={!!busy||!!reading||associating} onClick={()=>run("Encerrando…",async()=>{await request("close",{});setClosed(true)})}>Encerrar</Button>
+  </div></header>
     <main className="wrap">
       <Tabs value={tab} onValueChange={v=>{if(!busy){setTab(String(v));change([]);search('')}}}>
         <div className="bar"><h1>Biblioteca de mods</h1><TabsList aria-label="Operação"><TabsTab value="install">Instalar</TabsTab><TabsTab value="remove">Desinstalar</TabsTab></TabsList></div>

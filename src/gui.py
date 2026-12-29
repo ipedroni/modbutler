@@ -71,6 +71,9 @@ class Session:
         return mods
 
     def call(self, action, data, progress=None):
+        if action == "theme":
+            b.local(self.store.path, missing=True)
+            return dict(theme=self.store.theme(data["theme"]))
         if action in ("folders", "forget"):
             database = b.local(self.store.path, missing=True)
             if action == "forget":
@@ -210,8 +213,15 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != self.server.host:
             return self.send_error(403)
         if self.path == "/":
+            try:
+                b.local(self.server.session.store.path, missing=True)
+                theme = self.server.session.store.theme()
+            except (OSError, ValueError, sqlite3.Error):
+                theme = "light"
             return self.respond((DIST / "index.html").read_bytes().replace(
-                b"__TOKEN__", TOKEN.encode()), "text/html; charset=utf-8")
+                b"__TOKEN__", TOKEN.encode()).replace(b"__THEME__", theme.encode()), "text/html; charset=utf-8")
+        if self.path == "/modbutler.ico":
+            return self.respond((DIST / "modbutler.ico").read_bytes(), "image/x-icon")
         if b.re.fullmatch(r"/assets/[\w.-]+\.(js|css)", self.path):
             asset = DIST / self.path[1:]
             if asset.is_file():
