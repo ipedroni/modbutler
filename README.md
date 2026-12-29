@@ -71,9 +71,11 @@ Use "requires": {} somente se confirmou que não há requisitos obrigatórios. S
 
 ### Conferir no Nexus Mods
 
-No cartão do ZIP, abra **Conferir no Nexus Mods**. Revise a URL sugerida ou cole a página do mod. Clique em **Consultar Nexus**. Apenas os IDs públicos do jogo e do mod seguem para a [API GraphQL oficial](https://graphql.nexusmods.com/). O site pode registrar o endereço IP da conexão. A busca por nome local não envia dados.
+Ao ler a pasta, a interface identifica ferramentas conhecidas e procura o ID do Nexus no nome de cada ZIP compatível. Para IDs extraídos do nome, o título da página deve ser compatível. Só os IDs públicos do jogo e do mod seguem para a [API oficial](https://graphql.nexusmods.com/). Não há busca remota por nome de arquivo. O serviço pode registrar o IP da conexão.
 
-Confira o título e a lista antes de clicar em **Confirmar mod**. Durante a sessão, o servidor associa a página ao SHA-256 do ZIP. Se faltar um requisito, confirme também a página do ZIP correspondente. CET, RED4ext, redscript, ArchiveXL, Codeware e TweakXL usam identificação estrutural. O programa não baixa dependências.
+Se o cartão mostrar **Mod não identificado**, cole a página do mod de Cyberpunk 2077 e clique em **Salvar URL**. Se a página estiver errada, abra o painel Nexus do cartão e use **Corrigir associação**. Confira o título na página. A versão indicada pelo Nexus pode diferir da versão do ZIP.
+
+O banco local `%LOCALAPPDATA%\Mod Butler\nexus.sqlite3` guarda o SHA-256, os dados públicos da página, os requisitos e a hora da consulta. A associação acompanha arquivos idênticos mesmo com outro nome. Após 24 horas a próxima leitura tenta atualizar os requisitos. Se o Nexus falhar, o programa conserva o último resultado válido e sinaliza a falha. Use **Verificar novamente** para repetir a leitura. Sem resultado salvo, apenas as verificações locais continuam.
 
 O aplicativo aplica requisitos internos sem ressalvas do modelo de requisitos legado. Itens com notas do autor, requisitos externos, DLCs e listas migradas são para revisão manual. A página do mod pode abranger várias versões ou arquivos diferentes. Confirme se os requisitos se aplicam ao seu download. O terminal de linha de comando mantém apenas a análise local.
 

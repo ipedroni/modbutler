@@ -1,7 +1,10 @@
-"""Consulta opcional ao Nexus Mods. URLs fornecidas nunca são acessadas diretamente."""
+"""Consulta automática ao Nexus Mods. URLs fornecidas nunca são acessadas diretamente."""
 import http.client
 import json
 import re
+import sqlite3
+import time
+from contextlib import closing
 from urllib.parse import urlsplit
 
 GAME = "3333"
@@ -21,12 +24,20 @@ TOOLS = {"107": "CET", "2380": "RED4ext", "1511": "redscript"}
 PLUGINS = {"4198": "archivexl", "7780": "codeware", "4197": "tweakxl"}
 
 
+class NotFound(ValueError):
+    pass
+
+
 def suggestion(name, provides):
     ids = [i for i, tool in TOOLS.items() if tool in provides]
     if len(ids) == 1:
         return BASE + ids[0]
-    match = re.search(r"(?:^|[ -])([1-9][0-9]{0,8})[ -]v?[0-9]+(?:[.-][0-9]+)+(?:[ -]|$)", name)
-    return BASE + match[1] if match else ""
+    if ids:
+        return ""
+    # Nomes do Nexus e de gerenciadores. Nunca interpretar a data como ID.
+    pattern = r"[ _-]([1-9][0-9]{0,8})[ _-]v?[0-9]+(?:[.-][0-9]+)+(?:[ _-]|$)"
+    matches = re.findall(pattern, name, re.I)
+    return BASE + matches[0] if len(matches) == 1 else ""
 
 
 def mod_id(url):
@@ -47,10 +58,10 @@ def fetch(number):
         if response.status == 429:
             raise ValueError("O Nexus limitou as consultas. Aguarde e tente novamente.")
         if response.status != 200:
-            raise ValueError(f"Nexus indisponível (HTTP {response.status}). Confira a URL e tente novamente.")
+            raise ValueError(f"Nexus indisponível (HTTP {response.status}). Tente novamente mais tarde.")
         return json.loads(response.read(1024 * 1024))
     except (OSError, http.client.HTTPException, json.JSONDecodeError) as exc:
-        raise ValueError("Não foi possível consultar o Nexus. Confira a conexão e a URL do mod.") from exc
+        raise ValueError("Não foi possível consultar o Nexus. Confira a conexão e tente novamente.") from exc
     finally:
         connection.close()
 
@@ -59,8 +70,12 @@ def lookup(url):
     number = mod_id(url)
     data = fetch(number)
     mod = (data.get("data") or {}).get("mod")
-    if data.get("errors") or not mod or str(mod["modId"]) != number:
-        raise ValueError("Mod não encontrado ou inacessível. Cole a URL correta e tente novamente.")
+    if data.get("errors"):
+        messages = " ".join(str(e.get("message", "")) for e in data["errors"])
+        if not re.search(r"not found|could not find|does not exist", messages, re.I):
+            raise ValueError("O Nexus não conseguiu responder. Tente novamente mais tarde.")
+    if not mod or str(mod["modId"]) != number:
+        raise NotFound("Mod não encontrado. Cole a URL correta do Nexus Mods.")
     requirements = mod["modRequirements"]
     page = requirements["nexusRequirements"]
     rows = []
@@ -95,3 +110,87 @@ def enrich(mods, confirmed):
                 mod["deps"].setdefault(key, "*")
                 mod["remote"][key] = row["name"]
     return mods
+
+TTL = 24 * 60 * 60
+
+
+def guess(name, mod):
+    ids = [i for i, tool in TOOLS.items() if tool in mod["provides"]]
+    ids.extend(i for i, plugin in PLUGINS.items()
+               if f"red4ext/plugins/{plugin}/{plugin}.dll" in mod["files"])
+    if ids:
+        return BASE + ids[0] if len(ids) == 1 else ""
+    return suggestion(name, [])
+
+
+def compatible(name, mod, info):
+    if any(tool in mod["provides"] for tool in TOOLS.values()) or any(
+            f"red4ext/plugins/{p}/{p}.dll" in mod["files"] for p in PLUGINS.values()):
+        return guess(name, mod) == info["url"]
+    # Um ID extraído de um nome só é suficiente com evidência no título.
+    def compact(value):
+        return re.sub(r"[\W_]+", "", value.casefold())
+    prefix = re.split(r"[ _-]" + info["id"] + r"[ _-]", name, maxsplit=1)[0]
+    title, label = compact(info["name"]), compact(prefix)
+    return bool(title and label and (title == label or
+                (min(len(label), len(title)) >= 4 and (title in label or label in title))))
+
+
+class Associations:
+    def __init__(self, path):
+        self.path = path
+
+    def connect(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        db = sqlite3.connect(self.path, timeout=3)
+        db.execute("""CREATE TABLE IF NOT EXISTS associations(
+                   sha TEXT PRIMARY KEY, info TEXT NOT NULL, updated INTEGER NOT NULL)""")
+        return db
+
+    def save(self, sha, info):
+        with closing(self.connect()) as db, db:
+            db.execute("INSERT OR REPLACE INTO associations VALUES(?,?,?)",
+                       (sha, json.dumps(info), int(time.time())))
+
+    def resolve(self, mods):
+        current, notices, cache = {}, {}, {}
+        with closing(self.connect()) as db:
+            for sha in {m["sha"] for m in mods.values()}:
+                row = db.execute("SELECT info, updated FROM associations WHERE sha=?", (sha,)).fetchone()
+                if row:
+                    cache[sha] = (json.loads(row[0]), row[1])
+        results = {}
+        unavailable = False
+        for name, mod in mods.items():
+            sha = mod["sha"]
+            if sha in current:
+                continue
+            previous, stamp = cache.get(sha, (None, 0))
+            if previous:
+                current[sha] = previous
+                if 0 <= time.time() - stamp < TTL:
+                    continue
+            url = previous["url"] if previous else guess(name, mod)
+            if not url:
+                notices[sha] = "missing"
+                continue
+            if url not in results:
+                if unavailable:
+                    notices[sha] = "offline"
+                    continue
+                try:
+                    results[url] = lookup(url)
+                except NotFound:
+                    results[url] = None
+                except (ValueError, KeyError, TypeError, AttributeError, OSError):
+                    unavailable = True
+                    notices[sha] = "offline"
+                    continue
+            info = results[url]
+            if not info or (not previous and not compatible(name, mod, info)):
+                notices[sha] = "missing"
+                continue
+            self.save(sha, info)
+            current[sha] = info
+            notices.pop(sha, None)
+        return current, notices

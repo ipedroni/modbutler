@@ -27,10 +27,49 @@ class Nexus(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "URL correta"):
                 nexus.lookup(url)
 
+    def test_automatic_and_offline(self):
+        name = "Equipment-EX 6945 1.3.3 2026-12-15"
+        path = self.add(name)
+        paths = dict(folder=self.folder, game=self.game)
+        db = self.root / "associations.sqlite3"
+        response = {"data": {"mod": dict(modId=6945, name="Equipment-EX",
+                    legacyModRequirementsEnabled=True, modRequirements=dict(
+                        nexusRequirements=dict(nodes=[], totalCount=0), dlcRequirements=[]))}}
+        with patch.object(nexus, "fetch", return_value=response) as fetch:
+            scan = gui.Session(db).call("scan", paths)
+            self.assertEqual(scan["mods"][0]["nexus"]["id"], "6945")
+            fetch.assert_called_once_with("6945")
+            path.rename(self.folder / "Renomeado.zip")
+            scan = gui.Session(db).call("scan", paths)
+            self.assertEqual(scan["mods"][0]["nexus"]["id"], "6945")
+            fetch.assert_called_once()
+        with patch.object(nexus, "TTL", 0), patch.object(nexus, "fetch", side_effect=OSError()):
+            card = gui.Session(db).call("scan", paths)["mods"][0]
+            self.assertEqual(card["notice"], "offline")
+            self.assertEqual(card["nexus"]["id"], "6945")
+        self.add("Renomeado", files={"archive/pc/mod/new.archive": "new content"})
+        card = gui.Session(db).call("scan", paths)["mods"][0]
+        self.assertIsNone(card["nexus"])
+        self.assertEqual(card["notice"], "missing")
+
+    def test_missing_vs_network(self):
+        self.add("Example-1234-1-2-3-1234567890")
+        db = self.root / "associations.sqlite3"
+        paths = dict(folder=self.folder, game=self.game)
+        with patch.object(nexus, "fetch", side_effect=OSError()):
+            card = gui.Session(db).call("scan", paths)["mods"][0]
+            self.assertEqual(card["notice"], "offline")
+        with patch.object(nexus, "fetch", return_value={"data": {"mod": None}}):
+            card = gui.Session(db).call("scan", paths)["mods"][0]
+            self.assertEqual(card["notice"], "missing")
+        with patch.object(nexus, "lookup", return_value=dict(name="Another mod", id="1234", url=nexus.BASE+"1234")):
+            card = gui.Session(db).call("scan", paths)["mods"][0]
+            self.assertEqual(card["notice"], "missing")
+
     def test_session(self):
         self.add("Demo")
         self.add("Library")
-        session = gui.Session()
+        session = gui.Session(self.root / "cache.sqlite3")
         paths = dict(folder=str(self.folder), game=str(self.game))
         scan = session.call("scan", paths)
 
@@ -41,8 +80,7 @@ class Nexus(unittest.TestCase):
                        nexusRequirements=dict(nodes=nodes, totalCount=len(nodes))))
             data = dict(id=scan["id"], name=name, number=number, url=nexus.BASE+number)
             with patch.object(nexus, "fetch", return_value={"data": {"mod": mod}}):
-                session.call("lookup", data)
-            scan = session.call("confirm", data)
+                scan = session.call("associate", data)
 
         attach("Demo", "55", [dict(modId="56", gameId="3333", externalRequirement=False,
                                     notes="", modName="Library"),
@@ -51,7 +89,9 @@ class Nexus(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Nexus #56"):
             session.call("generate", dict(id=scan["id"], selection=["Demo"]))
         attach("Library", "56", [])
-        scan = session.call("scan", paths)
+        session = gui.Session(self.root / "cache.sqlite3")
+        with patch.object(nexus, "fetch", side_effect=AssertionError("Consulta repetida")):
+            scan = session.call("scan", paths)
         with self.assertRaisesRegex(ValueError, "Nexus #56"):
             session.call("plan", dict(id=scan["id"], selection=["Demo"]))
         output = session.call("generate", dict(id=scan["id"], selection=["Demo","Library"]))

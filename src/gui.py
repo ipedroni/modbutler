@@ -1,6 +1,8 @@
 """Interface local do Mod Butler."""
 import json
 import secrets
+import os
+import sqlite3
 import subprocess
 import time
 import sys
@@ -30,10 +32,10 @@ def choose():
 
 
 class Session:
-    def __init__(self):
+    def __init__(self, database=None):
         self.mods = {}
         self.confirmed = {}
-        self.pending = {}
+        self.store = nexus.Associations(database or Path(os.environ["LOCALAPPDATA"]) / "Mod Butler" / "nexus.sqlite3")
         self.id = None
 
     def call(self, action, data):
@@ -50,7 +52,14 @@ class Session:
                 b.independent(folder, game)
             issues = []
             mods = b.catalog(folder, game, rejected=issues)
-            self.pending.clear()
+            database = b.local(self.store.path, missing=True)
+            b.independent(database, folder)
+            if game:
+                b.independent(database, game)
+            try:
+                self.confirmed, notices = self.store.resolve(mods)
+            except (OSError, sqlite3.Error, json.JSONDecodeError) as exc:
+                raise ValueError("Não foi possível acessar o histórico do Nexus. Confira o acesso à pasta local do Mod Butler.") from exc
             self.mods, self.folder, self.game = nexus.enrich(mods, self.confirmed), folder, game
             self.id = secrets.token_hex(12)
             cards = []
@@ -58,7 +67,7 @@ class Session:
                 files = list(mod["files"].values())
                 cards.append(dict(name=name, sha=mod["sha"], version=mod["version"], deps=mod["deps"],
                                   known=mod["known"], installed=mod["installed"],
-                                  suggestion=nexus.suggestion(name, mod["provides"]),
+                                  notice=notices.get(mod["sha"]),
                                   nexus=mod["nexus"], remote=mod["remote"],
                                   provides=mod["provides"], evidence=mod["evidence"],
                                   options={dep: list(b.candidates(mods, dep, version))
@@ -68,26 +77,13 @@ class Session:
                                   files=[f[0] for f in files], size=sum(f[2] for f in files)))
             return dict(id=self.id, mods=cards, issues=issues)
         b.require(self.id and data["id"] == self.id, "Verifique as pastas novamente.")
-        if action in ("lookup", "confirm"):
+        if action == "associate":
             mod = self.mods[data["name"]]
-            sha = mod["sha"]
-            if action == "lookup":
-                self.pending.pop(sha, None)
-                info = nexus.lookup(data["url"])
-                self.pending[sha] = info
-                return info
-            info = self.pending.get(sha)
-            b.require(info and info["id"] == data["number"], "Consulte a URL novamente.")
-            old = self.confirmed.get(sha)
-            self.confirmed[sha] = info
-            try:
-                return self.call("scan", {"folder": self.folder, "game": self.game or ""})
-            except Exception:
-                if old:
-                    self.confirmed[sha] = old
-                else:
-                    self.confirmed.pop(sha, None)
-                raise
+            info = nexus.lookup(data["url"])
+            b.require(b.file_hash(b.local(mod["path"])) == mod["sha"],
+                      "O ZIP mudou. Verifique as pastas novamente.")
+            self.store.save(mod["sha"], info)
+            return self.call("scan", {"folder": self.folder, "game": self.game or ""})
         selection = data["selection"]
         warnings = []
         entries = b.plan(self.mods, selection, warnings.append)

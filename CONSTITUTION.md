@@ -90,7 +90,7 @@ Publique regras somente no projeto, após revisar a prévia. Reutilize assets ex
 ### IV. O estado vem do disco
 
 - Separe **pacote gerado**, **arquivos encontrados** e **instalação confirmada**. Só marque como instalado depois de conferir todos os arquivos aplicáveis no destino. O histórico deve sobreviver a reinícios, mudanças manuais e atualizações.
-- Processe os arquivos localmente. Preserve pacotes, caminhos, hashes, logs e inventários no computador. Quando a pessoa pedir uma consulta individual ao Nexus Mods, envie apenas os IDs públicos do jogo e do mod à API oficial. Exija confirmação da página antes de aplicar requisitos. Preserve as verificações locais mesmo se a consulta falhar. Nunca execute conteúdo de um ZIP. Não exija execução como administrador.
+- Processe os arquivos localmente. Preserve pacotes, caminhos, hashes, logs e inventários no computador. Na leitura dos ZIPs, consulte automaticamente o Nexus Mods apenas pelos IDs públicos do jogo e do mod. Use a estrutura reconhecida ou o ID do download com título compatível. Salve as associações e os requisitos localmente por SHA-256, fora do jogo e dos downloads. Reutilize as associações entre sessões e permita corrigi-las. Peça a URL somente quando não identificar o mod. Diferencie indisponibilidade da API de identificação ausente. Preserve as verificações locais mesmo se a consulta falhar. Nunca execute conteúdo de um ZIP. Não exija execução como administrador.
 
 
 ### V. Dependências e operações recuperáveis

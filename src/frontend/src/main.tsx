@@ -12,7 +12,7 @@ import './style.css'
 declare const __APP_VERSION__: string
 
 type Nexus={id:string;name:string;url:string;partial:boolean;rows:{name:string;id:string|null;notes:string|null;enforce:boolean}[]}
-type Mod = {name:string;suggestion:string;nexus:Nexus|null;remote:Record<string,string>;provides:string[];options:Record<string,string[]>;evidence:Record<string,string>;sha:string;version:string|null;deps:Record<string,string>;known:boolean;installed:boolean;changed:boolean;found:number;files:string[];size:number}
+type Mod = {name:string;notice:"missing"|"offline"|null;nexus:Nexus|null;remote:Record<string,string>;provides:string[];options:Record<string,string[]>;evidence:Record<string,string>;sha:string;version:string|null;deps:Record<string,string>;known:boolean;installed:boolean;changed:boolean;found:number;files:string[];size:number}
 type Scan = {id:string;mods:Mod[];issues:{name:string;reason:string}[]}
 type Plan = {count:number;warnings:string[];error?:string}
 async function request<T>(action:string,data:object):Promise<T>{
@@ -23,38 +23,36 @@ async function request<T>(action:string,data:object):Promise<T>{
   return result
 }
 function NexusPanel({mod,scanId,disabled,apply}:{mod:Mod;scanId:string;disabled:boolean;apply:(s:Scan)=>void}){
-  const [url,setUrl]=useState(mod.nexus?.url||mod.suggestion)
-  const [preview,setPreview]=useState<Nexus>()
+  const info=mod.nexus
+  const missing=mod.notice==='missing'
+  const offline=mod.notice==='offline'
+  const [editing,edit]=useState(missing)
+  const [url,setUrl]=useState('')
   const [waiting,wait]=useState(false)
   const [message,setMessage]=useState('')
-  const info=preview??mod.nexus
-  async function consult(confirm=false){
+  async function save(){
     wait(true);setMessage('')
     try{
-      if(confirm&&preview){
-        apply(await request<Scan>('confirm',{id:scanId,name:mod.name,number:preview.id}))
-      }else{
-        setPreview(undefined)
-        setPreview(await request<Nexus>('lookup',{id:scanId,name:mod.name,url}))
-      }
-    }catch(e){setMessage((e as Error).message+' Confira a URL do mod.')}
+      apply(await request<Scan>('associate',{id:scanId,name:mod.name,url}))
+    }catch(e){setMessage((e as Error).message)}
     finally{wait(false)}
   }
-  return <details className="nexus">
-    <summary>{mod.nexus?'Nexus · '+mod.nexus.name:'Conferir no Nexus Mods'}</summary>
-    <p>Envia ao Nexus apenas os IDs do jogo e do mod. A confirmação vale até encerrar o aplicativo.</p>
-    <Input aria-label={'URL do Nexus para '+mod.name} placeholder="Cole a URL do mod" value={url} disabled={waiting||disabled}
-      onChange={e=>{setUrl(e.target.value);setPreview(undefined);setMessage('')}}/>
-    <Button variant="outline" disabled={waiting||disabled} onClick={()=>consult()}>{waiting?'Aguarde…':'Consultar Nexus'}</Button>
-    {message&&<p role="alert" className="warn">{message}</p>}
+  return <details className="nexus" open={missing}>
+    <summary>{missing?'Mod não identificado · Informar URL':info?'Nexus · '+info.name:'Nexus indisponível'}</summary>
     {info&&<div>
       <a href={info.url} rel="noreferrer" target="_blank">{info.name} ↗</a>
       {info.partial&&<p className="warn">Lista possivelmente incompleta. Confira a página do mod.</p>}
       {!info.rows.length&&<p>A consulta não retornou requisitos.</p>}
       {info.rows.map((r,i)=><p key={i}>{r.name} · {r.enforce?'obrigatório':'conferir manualmente'} {r.notes}</p>)}
-      {preview&&<><p>Esta página corresponde ao ZIP? Confirme para aplicar os requisitos obrigatórios.</p>
-        <Button disabled={waiting||disabled} onClick={()=>consult(true)}>Confirmar mod</Button></>}
+      {!editing&&<Button variant="outline" disabled={disabled} onClick={()=>edit(true)}>Corrigir associação</Button>}
     </div>}
+    {offline&&<p>Use Verificar novamente para repetir a consulta.</p>}
+    {editing&&<>
+      <Input aria-label={'URL do Nexus para '+mod.name} placeholder="Cole a URL do mod no Nexus" value={url} disabled={waiting||disabled}
+        onChange={e=>{setUrl(e.target.value);setMessage('')}}/>
+      <Button variant="outline" disabled={waiting||disabled||!url.trim()} onClick={save}>{waiting?'Consultando…':'Salvar URL'}</Button>
+      {message&&<p role="alert" className="warn">{message}</p>}
+    </>}
   </details>
 }
 function App(){
@@ -71,7 +69,7 @@ function App(){
   const install=tab==='install'
   const mods=scan?.mods??[]
   const review=(scan?.issues??[]).filter(i=>(i.name+" "+i.reason).toLowerCase().includes(query.toLowerCase()))
-  const visible=mods.filter(m=>(install||m.found)&&[m.name,...m.provides,...m.files].some(t=>t.toLowerCase().includes(query.toLowerCase())))
+  const visible=mods.filter(m=>(install||m.found)&&[m.name,m.nexus?.name||"",...m.provides,...m.files].some(t=>t.toLowerCase().includes(query.toLowerCase())))
   const hidden=selection.filter(n=>!visible.some(m=>m.name===n)).length
   function change(next:string[]){
     select(next);setPlan(undefined);setError('');setOutput('')
@@ -94,7 +92,7 @@ function App(){
       if(path){
         const next={...paths,[key]:path}
         edit(next)
-        if(next.folder){setBusy('Lendo ZIPs…');await read(next)}
+        if(next.folder){setBusy('Lendo ZIPs e consultando o Nexus…');await read(next)}
       }
     })
   }
@@ -144,7 +142,7 @@ function App(){
         <p>{m.changed?'Arquivo alterado':m.installed?'Instalado':!paths.game?'Sem verificação':m.found?'Instalação parcial':'Disponível'}{paths.game&&<> · {m.found} de {m.files.length} no disco</>}</p>
         {!!m.provides.length&&<p>Fornece <strong>{m.provides.join(', ')}</strong></p>}
         {m.files.some(f=>/\.(dll|exe|asi)$/i.test(f))&&<p className="warn">Contém código nativo. Confira a origem antes de extrair.</p>}
-        {!m.known?<p className="warn">Sem manifesto de requisitos. A verificação é parcial.</p>:!Object.keys(m.deps).length&&<p>Sem dependências obrigatórias</p>}
+        {!m.known?<p className="warn">Sem manifesto local. A verificação é parcial.</p>:!Object.keys(m.deps).length&&<p>Sem dependências obrigatórias</p>}
         {Object.entries(m.deps).map(([n,v])=>{
           const options=m.options[n]
           const chosen=options.find(k=>selection.includes(k))
@@ -157,6 +155,7 @@ function App(){
               <Button key={k} title={k} variant="outline" disabled={!editable} onClick={()=>change([...selection,k])}>Selecionar {options.length===1?(m.remote[n]||n):k}</Button>))}
           </div>
         })}
+        {install&&m.notice==="offline"&&<p className="warn">{m.nexus?"Nexus indisponível. Usando a última consulta salva.":"Nexus indisponível. Apenas a análise local foi feita."}</p>}
         {install&&scan&&<NexusPanel key={scan.id} mod={m} scanId={scan.id} disabled={!!busy} apply={next=>{
           change(selection.filter(n=>next.mods.some(d=>d.name===n&&d.sha===mods.find(x=>x.name===n)?.sha)))
           setScan(next);setTime(new Date().toLocaleTimeString("pt-BR"))
@@ -170,12 +169,13 @@ function App(){
       <Tabs value={tab} onValueChange={v=>{setTab(String(v));search('')}}>
         <div className="bar"><h1>Biblioteca de mods</h1><TabsList aria-label="Operação"><TabsTab value="install">Instalar</TabsTab><TabsTab value="remove">Desinstalar</TabsTab></TabsList></div>
         <Card className="folders">
+          <p>Ao ler os ZIPs, o Mod Butler consulta o Nexus com os IDs públicos e salva as associações neste computador.</p>
           {(['folder','game'] as const).map(k=><div key={k} className="path">
             <label htmlFor={k}>{k==='folder'?<FileArchive/>:<Gamepad2/>}{k==='folder'?'ZIPs dos mods':'Cyberpunk 2077'}</label>
-            <Input id={k} disabled={!!busy} placeholder="Cole o caminho da pasta" value={paths[k]} onChange={e=>edit({...paths,[k]:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'&&paths.folder)run('Lendo ZIPs…',()=>read(paths))}}/>
+            <Input id={k} disabled={!!busy} placeholder="Cole o caminho da pasta" value={paths[k]} onChange={e=>edit({...paths,[k]:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'&&paths.folder)run('Lendo ZIPs e consultando o Nexus…',()=>read(paths))}}/>
             <Button variant="outline" aria-label={k==="folder"?"Escolher pasta dos mods":"Escolher pasta do jogo"} disabled={!!busy} onClick={()=>browse(k)}><FolderOpen/>Escolher pasta</Button>
           </div>)}
-          <div className="row verify"><span>{scan?'Última leitura às '+time:'Aguardando leitura'}</span><Button variant="ghost" disabled={!paths.folder||!!busy} onClick={()=>run('Lendo ZIPs…',()=>read(paths))}><RefreshCw/>{scan?'Verificar novamente':'Ler ZIPs'}</Button></div>
+          <div className="row verify"><span>{scan?'Última leitura às '+time:'Aguardando leitura'}</span><Button variant="ghost" disabled={!paths.folder||!!busy} onClick={()=>run('Lendo ZIPs e consultando o Nexus…',()=>read(paths))}><RefreshCw/>{scan?'Verificar novamente':'Ler ZIPs'}</Button></div>
         </Card>
         <div aria-live="polite">{status&&<div className="alert"><TriangleAlert/>{status}</div>}
         {install&&output&&<div className="success">ZIP pronto em {output}. Extraia manualmente, pule os arquivos existentes e clique em Verificar novamente.</div>}</div>

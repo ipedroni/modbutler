@@ -1,5 +1,12 @@
 # Histórico de versões do Mod Butler
 
+## v040 — 2026-12-29
+
+- A leitura dos ZIPs consulta o Nexus Mods automaticamente. A identificação usa a estrutura de ferramentas conhecidas ou um ID no nome do download compatível com o título público. Só é preciso informar a URL quando a identificação falha.
+- As associações e os requisitos ficam em SQLite por SHA-256. A leitura reutiliza dados por 24 horas. Depois tenta atualizar os requisitos e preserva a última consulta válida em caso de falha.
+- Use **Corrigir associação** se o cartão apontar para outro mod. A correção vale para as cópias idênticas do ZIP, inclusive após reiniciar.
+- A análise de arquivos e manifestos continua local. O Nexus não recebe nomes de arquivos, caminhos ou hashes.
+
 ## v030 — 2026-12-29
 
 - O inicializador fecha o terminal após abrir o navegador. O botão Encerrar desliga o servidor. Sem sinal da interface por dez minutos, o servidor se encerra.

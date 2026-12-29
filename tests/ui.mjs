@@ -25,7 +25,15 @@ for name,file in [('Hotkeys','r6/scripts/Hotkeys/keys.reds'),('Input Loader','r6
  p=folder/(name+'.zip')
  with zipfile.ZipFile(p,'w') as z:z.writestr('Cyberpunk 2077/'+file,b'test')
  p.with_suffix('.json').write_text(json.dumps(dict(sha256=hashlib.sha256(p.read_bytes()).hexdigest(),requires={'Input Loader':'*'} if name=='Hotkeys' else {})))`)
-const server=spawn(py,['-I','-B','src/gui.py','--no-browser'],{stdio:['ignore','pipe','inherit']})
+const fixtureServer=`import runpy,sys
+sys.path.insert(0,'src')
+import nexus
+def fixture(number):
+ return {'data':{'mod':{'modId':number,'name':{'1511':'redscript','111':'Hotkeys'}[number],
+ 'legacyModRequirementsEnabled':True,'modRequirements':{'nexusRequirements':{'nodes':[],'totalCount':0},'dlcRequirements':[]}}}}
+nexus.fetch=fixture
+runpy.run_path('src/gui.py',run_name='__main__')`
+const server=spawn(py,['-I','-B','-c',fixtureServer,'--no-browser'],{stdio:['ignore','pipe','inherit'],env:{...process.env,LOCALAPPDATA:root}})
 let browser
 try{
  const url=String((await once(server.stdout,'data'))[0]).trim()
@@ -46,11 +54,16 @@ try{
  await page.getByText(/winmm.dll/).waitFor()
  await page.getByText(/Fora da seleção/).click()
  const hotkeys=page.locator('.mod').filter({hasText:'Hotkeys'})
- await hotkeys.getByText('Conferir no Nexus Mods').click()
+ await page.getByText('Nexus · redscript').waitFor()
+ assert.equal(await page.getByLabel('URL do Nexus para Compiler 1511').count(),0)
  await hotkeys.getByLabel('URL do Nexus para Hotkeys').fill('https://example.com/erro')
- await hotkeys.getByText('Consultar Nexus').click()
+ await hotkeys.getByText('Salvar URL').click()
  await hotkeys.getByRole('alert').filter({hasText:'URL correta'}).waitFor()
- await hotkeys.getByText('Conferir no Nexus Mods').click()
+ await hotkeys.getByLabel('URL do Nexus para Hotkeys').fill('https://www.nexusmods.com/cyberpunk2077/mods/111')
+ await hotkeys.getByText('Salvar URL').click()
+ await hotkeys.getByText('Nexus · Hotkeys').waitFor()
+ await button('Verificar novamente').click()
+ await hotkeys.getByText('Nexus · Hotkeys').waitFor()
  await page.getByRole('checkbox',{name:'Hotkeys'}).click()
  await page.getByText(/Hotkeys exige/).waitFor()
  assert(await button('Gerar ZIP').isDisabled())
