@@ -15,6 +15,19 @@ Dê dois cliques em **modbutler.cmd**. O navegador abre automaticamente. O termi
 
 Para testar o fluxo após o build, rode `../../../assets/shared/nodejs/24/node.exe tests/ui.mjs` com o Microsoft Edge instalado.
 
+## Dados locais no Windows
+
+Na primeira leitura válida de ZIPs pela interface, o Mod Butler cria a pasta `%LOCALAPPDATA%\Mod Butler` e o banco `nexus.sqlite3` se ainda não existirem. Para abrir a pasta no Explorador de Arquivos, pressione **Win + R**, cole `%LOCALAPPDATA%\Mod Butler` e pressione **Enter**. O Windows mantém esses dados separados por usuário.
+
+| Tabela | Conteúdo |
+|---|---|
+| folders | Últimos caminhos válidos dos ZIPs e do jogo. A pasta do jogo pode ficar em branco. |
+| associations | Associações por SHA-256, dados públicos do Nexus, requisitos e horário da consulta. |
+
+A cada abertura, a interface recupera os caminhos e lê os arquivos novamente. A seleção começa vazia. Nenhum ZIP é gerado automaticamente. Se uma unidade estiver desconectada, reconecte-a e clique em **Verificar novamente**. Sem acesso ao jogo, você ainda pode consultar os ZIPs.
+
+Para trocar as pastas, escolha novos caminhos e faça a leitura. Para remover os caminhos salvos sem perder os dados do Nexus, clique em **Esquecer pastas**. A opção não altera as pastas nem os arquivos do jogo. O banco permanece no computador mesmo se você mover o projeto.
+
 ## Organização e validação
 
 A [constituição](CONSTITUTION.md) define os itens permitidos na raiz. O código Python fica em `src/`. A entrada HTML, o código React, as configurações e os arquivos gerados pelo frontend ficam em `src/frontend/`. Use `pwsh -File ./harness/iniciar.ps1 -BuildOnly` para reconstruir sem abrir o aplicativo. Evite rodar npm diretamente na raiz.

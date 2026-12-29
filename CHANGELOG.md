@@ -1,5 +1,11 @@
 # Histórico de versões do Mod Butler
 
+## v050 — 2026-12-29
+
+- A interface salva os caminhos após uma leitura válida e relê as pastas automaticamente ao abrir. A seleção de mods começa vazia.
+- Se a pasta do jogo estiver indisponível, a biblioteca permite consultar os ZIPs e bloqueia a geração. Os caminhos salvos continuam disponíveis para outra tentativa.
+- **Esquecer pastas** remove somente os caminhos. As associações do Nexus permanecem no [banco local do usuário](README.md#dados-locais-no-windows).
+
 ## v040 — 2026-12-29
 
 - A leitura dos ZIPs consulta o Nexus Mods automaticamente. A identificação usa a estrutura de ferramentas conhecidas ou um ID no nome do download compatível com o título público. Só é preciso informar a URL quando a identificação falha.

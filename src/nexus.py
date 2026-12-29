@@ -147,6 +147,25 @@ class Associations:
                    sha TEXT PRIMARY KEY, info TEXT NOT NULL, updated INTEGER NOT NULL)""")
         return db
 
+    def folders(self):
+        if not self.path.exists():
+            return None
+        with closing(sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)) as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name = ?", ("folders",)).fetchone():
+                return None
+            row = db.execute("SELECT folder, game FROM folders WHERE id=1").fetchone()
+            return dict(folder=row[0], game=row[1]) if row else None
+
+    def save_folders(self, folder, game):
+        with closing(self.connect()) as db, db:
+            db.execute("""CREATE TABLE IF NOT EXISTS folders(
+                       id INTEGER PRIMARY KEY CHECK(id=1), folder TEXT NOT NULL, game TEXT NOT NULL)""")
+            if folder is None:
+                db.execute("DELETE FROM folders WHERE id=1")
+            else:
+                db.execute("INSERT OR REPLACE INTO folders VALUES(1,?,?)",
+                           (str(folder), str(game) if game else ""))
+
     def save(self, sha, info):
         with closing(self.connect()) as db, db:
             db.execute("INSERT OR REPLACE INTO associations VALUES(?,?,?)",

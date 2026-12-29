@@ -39,25 +39,48 @@ class Session:
         self.id = None
 
     def call(self, action, data):
+        if action in ("folders", "forget"):
+            database = b.local(self.store.path, missing=True)
+            if action == "forget":
+                if database.exists():
+                    self.store.save_folders(None, None)
+                self.id = None
+                self.mods = {}
+                return {}
+            return {"paths": self.store.folders()}
         if action == "choose":
             return {"path": choose()}
         if action == "scan":
             self.id = None
-            folder = b.local(data["folder"])
-            b.require(folder.is_dir(), "Escolha a pasta dos ZIPs.")
-            game = b.local(data["game"]) if data["game"] else None
-            if game:
-                b.require(b.local(game / "bin/x64/Cyberpunk2077.exe", True).is_file(),
-                          "Escolha a pasta que contém bin/x64/Cyberpunk2077.exe.")
-                b.independent(folder, game)
-            issues = []
-            mods = b.catalog(folder, game, rejected=issues)
+            b.require(str(data["folder"]).strip(), "Escolha a pasta dos ZIPs.")
+            try:
+                folder = b.local(data["folder"])
+                with os.scandir(folder) as listing:
+                    next(listing, None)
+            except (OSError, ValueError) as exc:
+                raise ValueError("Não consegui abrir a pasta dos ZIPs. Reconecte a unidade ou escolha outra pasta.") from exc
             database = b.local(self.store.path, missing=True)
             b.independent(database, folder)
-            if game:
-                b.independent(database, game)
+            game = None
+            warning = ""
+            if data["game"]:
+                try:
+                    root = b.local(data["game"])
+                    b.require(b.local(root / "bin/x64/Cyberpunk2077.exe", True).is_file(),
+                              "Jogo não encontrado.")
+                except (OSError, ValueError):
+                    warning = ("Não consegui verificar o jogo. Você pode consultar os ZIPs. "
+                               "Reconecte a unidade ou escolha a pasta que contém bin/x64/Cyberpunk2077.exe.")
+                else:
+                    b.independent(folder, root)
+                    b.independent(database, root)
+                    game = root
+            issues = []
+            mods = b.catalog(folder, game, rejected=issues)
             try:
                 self.confirmed, notices = self.store.resolve(mods)
+                if not warning:
+                    self.store.save_folders(folder, game)
             except (OSError, sqlite3.Error, json.JSONDecodeError) as exc:
                 raise ValueError("Não foi possível acessar o histórico do Nexus. Confira o acesso à pasta local do Mod Butler.") from exc
             self.mods, self.folder, self.game = nexus.enrich(mods, self.confirmed), folder, game
@@ -75,7 +98,9 @@ class Session:
                                   changed=any(f[4] is False for f in files),
                                   found=sum(f[4] is not None for f in files),
                                   files=[f[0] for f in files], size=sum(f[2] for f in files)))
-            return dict(id=self.id, mods=cards, issues=issues)
+            self.paths = dict(folder=str(folder), game=str(game or data["game"] or ""))
+            return dict(id=self.id, mods=cards, issues=issues, paths=self.paths,
+                        gameReady=bool(game), warning=warning)
         b.require(self.id and data["id"] == self.id, "Verifique as pastas novamente.")
         if action == "associate":
             mod = self.mods[data["name"]]
@@ -83,7 +108,7 @@ class Session:
             b.require(b.file_hash(b.local(mod["path"])) == mod["sha"],
                       "O ZIP mudou. Verifique as pastas novamente.")
             self.store.save(mod["sha"], info)
-            return self.call("scan", {"folder": self.folder, "game": self.game or ""})
+            return self.call("scan", self.paths)
         selection = data["selection"]
         warnings = []
         entries = b.plan(self.mods, selection, warnings.append)

@@ -13,7 +13,8 @@ declare const __APP_VERSION__: string
 
 type Nexus={id:string;name:string;url:string;partial:boolean;rows:{name:string;id:string|null;notes:string|null;enforce:boolean}[]}
 type Mod = {name:string;notice:"missing"|"offline"|null;nexus:Nexus|null;remote:Record<string,string>;provides:string[];options:Record<string,string[]>;evidence:Record<string,string>;sha:string;version:string|null;deps:Record<string,string>;known:boolean;installed:boolean;changed:boolean;found:number;files:string[];size:number}
-type Scan = {id:string;mods:Mod[];issues:{name:string;reason:string}[]}
+type Paths = {folder:string;game:string}
+type Scan = {id:string;paths:Paths;gameReady:boolean;warning:string;mods:Mod[];issues:{name:string;reason:string}[]}
 type Plan = {count:number;warnings:string[];error?:string}
 async function request<T>(action:string,data:object):Promise<T>{
   const res=await fetch('/'+action,{method:'POST',headers:{'X-Butler':document.querySelector<HTMLMetaElement>('meta[name=butler]')!.content,'Content-Type':'application/json'},body:JSON.stringify(data)})
@@ -61,7 +62,7 @@ function App(){
   const [time,setTime]=useState('')
   const [selection,select]=useState<string[]>([])
   const [plan,setPlan]=useState<Plan>()
-  const [busy,setBusy]=useState('')
+  const [busy,setBusy]=useState('Recuperando pastas…')
   const [error,setError]=useState('')
   const [output,setOutput]=useState('')
   const [tab,setTab]=useState('install')
@@ -84,7 +85,22 @@ function App(){
   async function read(next:typeof paths){
     setScan(undefined);change([])
     const result=await request<Scan>('scan',next)
-    setScan(result);setTime(new Date().toLocaleTimeString('pt-BR'))
+    setPaths(result.paths);setScan(result);setTime(new Date().toLocaleTimeString('pt-BR'))
+  }
+  useEffect(()=>{
+    run('Recuperando pastas…',async()=>{
+      const {paths:saved}=await request<{paths:Paths|null}>('folders',{})
+      if(!saved)return
+      edit(saved)
+      setBusy('Lendo ZIPs e consultando o Nexus…')
+      await read(saved)
+    })
+  },[])
+  function forget(){
+    run('Esquecendo pastas…',async()=>{
+      await request('forget',{})
+      edit({folder:'',game:''})
+    })
   }
   function browse(key:keyof typeof paths){
     run('Escolha uma pasta no Windows',async()=>{
@@ -117,7 +133,7 @@ function App(){
   },[closed])
   if(closed)return <main className="wrap"><h1>Mod Butler encerrado</h1><p>Você pode fechar esta aba.</p></main>
   const editable=!!(install&&!busy)
-  const status=busy||error||(install&&plan?.error)||''
+  const status=busy||error||scan?.warning||(install&&plan?.error)||''
   const panel=<>
     <div className="bar">
       <h2>{install?'Mods disponíveis':'Mods encontrados'} <small>{visible.length}</small></h2>
@@ -139,7 +155,7 @@ function App(){
       return <Card key={m.name} className={'mod '+(selected&&install?'selected':'')}>
         <label className="row"><Box/><strong>{m.name}</strong>{m.version&&<small>v{m.version}</small>}
           {install&&<Checkbox aria-label={m.name} checked={selected} disabled={!editable} onCheckedChange={value=>change(value?[...selection,m.name]:selection.filter(n=>n!==m.name))}/>}</label>
-        <p>{m.changed?'Arquivo alterado':m.installed?'Instalado':!paths.game?'Sem verificação':m.found?'Instalação parcial':'Disponível'}{paths.game&&<> · {m.found} de {m.files.length} no disco</>}</p>
+        <p>{m.changed?'Arquivo alterado':m.installed?'Instalado':!scan?.gameReady?'Sem verificação':m.found?'Instalação parcial':'Disponível'}{scan?.gameReady&&<> · {m.found} de {m.files.length} no disco</>}</p>
         {!!m.provides.length&&<p>Fornece <strong>{m.provides.join(', ')}</strong></p>}
         {m.files.some(f=>/\.(dll|exe|asi)$/i.test(f))&&<p className="warn">Contém código nativo. Confira a origem antes de extrair.</p>}
         {!m.known?<p className="warn">Sem manifesto local. A verificação é parcial.</p>:!Object.keys(m.deps).length&&<p>Sem dependências obrigatórias</p>}
@@ -169,13 +185,14 @@ function App(){
       <Tabs value={tab} onValueChange={v=>{setTab(String(v));search('')}}>
         <div className="bar"><h1>Biblioteca de mods</h1><TabsList aria-label="Operação"><TabsTab value="install">Instalar</TabsTab><TabsTab value="remove">Desinstalar</TabsTab></TabsList></div>
         <Card className="folders">
-          <p>Ao ler os ZIPs, o Mod Butler consulta o Nexus com os IDs públicos e salva as associações neste computador.</p>
+          <p>O aplicativo lembra as pastas neste computador e as lê ao abrir. A consulta ao Nexus usa apenas IDs públicos.</p>
           {(['folder','game'] as const).map(k=><div key={k} className="path">
             <label htmlFor={k}>{k==='folder'?<FileArchive/>:<Gamepad2/>}{k==='folder'?'ZIPs dos mods':'Cyberpunk 2077'}</label>
             <Input id={k} disabled={!!busy} placeholder="Cole o caminho da pasta" value={paths[k]} onChange={e=>edit({...paths,[k]:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'&&paths.folder)run('Lendo ZIPs e consultando o Nexus…',()=>read(paths))}}/>
             <Button variant="outline" aria-label={k==="folder"?"Escolher pasta dos mods":"Escolher pasta do jogo"} disabled={!!busy} onClick={()=>browse(k)}><FolderOpen/>Escolher pasta</Button>
           </div>)}
-          <div className="row verify"><span>{scan?'Última leitura às '+time:'Aguardando leitura'}</span><Button variant="ghost" disabled={!paths.folder||!!busy} onClick={()=>run('Lendo ZIPs e consultando o Nexus…',()=>read(paths))}><RefreshCw/>{scan?'Verificar novamente':'Ler ZIPs'}</Button></div>
+          <div className="row verify"><span>{scan?'Última leitura às '+time:'Aguardando leitura'}</span>
+          {(paths.folder||paths.game)&&<Button variant="ghost" disabled={!!busy} onClick={forget}>Esquecer pastas</Button>}<Button variant="ghost" disabled={!paths.folder||!!busy} onClick={()=>run('Lendo ZIPs e consultando o Nexus…',()=>read(paths))}><RefreshCw/>{scan?'Verificar novamente':'Ler ZIPs'}</Button></div>
         </Card>
         <div aria-live="polite">{status&&<div className="alert"><TriangleAlert/>{status}</div>}
         {install&&output&&<div className="success">ZIP pronto em {output}. Extraia manualmente, pule os arquivos existentes e clique em Verificar novamente.</div>}</div>
@@ -183,8 +200,8 @@ function App(){
       </Tabs>
     </main>
     <footer><div className="wrap bar">{install?<><div aria-live="polite"><strong>{selection.length} {selection.length===1?'mod selecionado':'mods selecionados'}{hidden?' · '+hidden+' fora do filtro':''}{plan?.count?' · '+plan.count+(plan.count===1?' arquivo':' arquivos'):''}</strong>
-      <p>{!paths.game?'Escolha a pasta do jogo para gerar o ZIP.':plan?.warnings.some(w=>w.includes("sem declaração"))?'Verificação incompleta. Confira os requisitos não informados.':'O ZIP será salvo junto aos mods. A extração é manual.'}</p></div>
-      <div className="row">{!!selection.length&&<Button disabled={!!busy} variant="ghost" onClick={()=>change([])}>Limpar seleção</Button>}<Button disabled={!!busy||!paths.game||!plan?.count} onClick={generate}><FileArchive/>Gerar ZIP</Button></div></>:<strong>Somente consulta · Nenhum arquivo será removido</strong>}</div></footer>
+      <p>{!scan?.gameReady?'Escolha a pasta do jogo para gerar o ZIP.':plan?.warnings.some(w=>w.includes("sem declaração"))?'Verificação incompleta. Confira os requisitos não informados.':'O ZIP será salvo junto aos mods. A extração é manual.'}</p></div>
+      <div className="row">{!!selection.length&&<Button disabled={!!busy} variant="ghost" onClick={()=>change([])}>Limpar seleção</Button>}<Button disabled={!!busy||!scan?.gameReady||!plan?.count} onClick={generate}><FileArchive/>Gerar ZIP</Button></div></>:<strong>Somente consulta · Nenhum arquivo será removido</strong>}</div></footer>
   </>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

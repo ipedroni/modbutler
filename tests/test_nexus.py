@@ -66,6 +66,53 @@ class Nexus(unittest.TestCase):
             card = gui.Session(db).call("scan", paths)["mods"][0]
             self.assertEqual(card["notice"], "missing")
 
+    def test_restore_folders(self):
+        db = self.root / "Dados locais com espaços" / "nexus.sqlite3"
+        session = gui.Session(db)
+        self.assertIsNone(session.call("folders", {})["paths"])
+        self.assertFalse(db.exists())
+        self.add("Demo")
+        paths = dict(folder=str(self.folder), game=str(self.game))
+        session.call("scan", paths)
+        reopened = gui.Session(db)
+        saved = reopened.call("folders", {})["paths"]
+        self.assertEqual(saved, paths)
+        self.add("New")
+        restored = reopened.call("scan", saved)
+        self.assertTrue(restored["gameReady"])
+        self.assertEqual(len(restored["mods"]), 2)
+        moved = self.root / "Game offline"
+        self.game.rename(moved)
+        partial = reopened.call("scan", saved)
+        self.assertTrue(partial["warning"])
+        self.assertFalse(partial["gameReady"])
+        self.assertEqual(len(partial["mods"]), 2)
+        with self.assertRaises(ValueError):
+            reopened.call("generate", dict(id=partial["id"], selection=["Demo"]))
+        self.assertEqual(gui.Session(db).call("folders", {})["paths"], paths)
+        moved.rename(self.game)
+        self.assertTrue(reopened.call("scan", saved)["gameReady"])
+        self.folder.rename(self.root / "Mods offline")
+        with self.assertRaisesRegex(ValueError, "pasta dos ZIPs"):
+            reopened.call("scan", saved)
+        self.assertEqual(gui.Session(db).call("folders", {})["paths"], paths)
+        reopened.call("forget", {})
+        self.assertIsNone(gui.Session(db).call("folders", {})["paths"])
+
+    def test_existing_cache_and_zip_only(self):
+        db = self.root / "nexus.sqlite3"
+        session = gui.Session(db)
+        session.store.save("fixture", {"name": "cached"})
+        self.assertIsNone(session.call("folders", {})["paths"])
+        paths = dict(folder=str(self.folder), game="")
+        session.call("scan", paths)
+        self.assertEqual(gui.Session(db).call("folders", {})["paths"], paths)
+        session.call("forget", {})
+        import sqlite3
+        from contextlib import closing
+        with closing(sqlite3.connect(db)) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) FROM associations").fetchone()[0], 1)
+
     def test_session(self):
         self.add("Demo")
         self.add("Library")
