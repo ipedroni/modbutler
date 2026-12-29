@@ -1,5 +1,10 @@
 # Histórico de versões do Mod Butler
 
+## v120 — 2026-12-29
+
+- Primeira distribuição portátil para Windows x64. Extraia o ZIP e abra Mod Butler.exe sem instalar Python ou Node.js.
+- A árvore de arquivos usa setas em L para indicar cada nível.
+
 ## v110 — 2026-12-29
 
 - O leitor identifica arquivos auxiliares pelo vínculo com a entrada principal na mesma pasta de mods, sem depender do nome do pacote.

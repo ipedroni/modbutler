@@ -7,7 +7,8 @@ import {resolve} from 'node:path'
 import {mkdtempSync, readdirSync, readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 const root=mkdtempSync(resolve(tmpdir(),'mod-butler-'))
-const py=resolve('../../../assets/shared/python/3.13/python.exe')
+const portable=process.env.MODBUTLER_PORTABLE
+const py=portable?resolve(portable,'app/runtime/python.exe'):resolve('../../../assets/shared/python/3.13/python.exe')
 const run=code=>execFileSync(py,['-I','-B','-c',code,root])
 run(`import sys,zipfile,json,hashlib
 from pathlib import Path
@@ -45,7 +46,7 @@ def fixture(number):
  'legacyModRequirementsEnabled':True,'modRequirements':{'nexusRequirements':{'nodes':nodes,'totalCount':len(nodes)},'dlcRequirements':[]}}}}
 nexus.fetch=fixture
 runpy.run_path('src/gui.py',run_name='__main__')`
-const server=spawn(py,['-I','-B','-c',fixtureServer,'--no-browser'],{stdio:['ignore','pipe','inherit'],env:{...process.env,LOCALAPPDATA:root}})
+const server=spawn(py,['-I','-B','-c',fixtureServer,'--no-browser'],{cwd:portable?resolve(portable,'app'):undefined,stdio:['ignore','pipe','inherit'],env:{...process.env,LOCALAPPDATA:root}})
 let browser
 try{
  const url=String((await once(server.stdout,'data'))[0]).trim()
@@ -159,7 +160,7 @@ try{
  assert.deepEqual(await dialog.locator('.file-group h4').allTextContents(),['archive','r6'])
  assert.deepEqual(await dialog.locator('.file-group li>strong').allTextContents(),['pc','mod','scripts','Neon'])
  assert.deepEqual(await dialog.locator('.file-group>ul>li>ul>li>ul>li>span').allTextContents(),['neon.archive','neon.archive.xl','main.reds'])
- assert.equal(await dialog.locator('.file-group li>strong>svg,.file-group li>span>svg').count(),7)
+ assert.equal(await dialog.locator('.file-group li svg.lucide-corner-down-right').count(),7)
  assert.equal(await thumb.evaluate(node=>getComputedStyle(node).width),'5px')
  await closeDetails()
  for(const width of [1200,390]){

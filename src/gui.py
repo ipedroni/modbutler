@@ -300,6 +300,16 @@ if __name__ == "__main__":
     with HTTPServer(("127.0.0.1", 0), Handler) as server:
         server.host = "127.0.0.1:" + str(server.server_port)
         server.session = Session()
+        if "--check" in sys.argv:
+            import tkinter
+            import ssl
+            import ctypes
+            window = tkinter.Tk()
+            window.withdraw()
+            window.destroy()
+            ssl.create_default_context()
+            b.require((DIST / "index.html").is_file(), "Interface ausente.")
+            sys.exit(0)
         url = "http://" + server.host
         print(url, flush=True)
         if "--no-browser" not in sys.argv and "--background" not in sys.argv:

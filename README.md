@@ -2,9 +2,17 @@
 
 [Histórico de versões](CHANGELOG.md)
 
-Comece pela [constituição](CONSTITUTION.md). A interface abre no navegador e conversa apenas com o servidor local. Use dados fictícios nesta fase.
+## Baixar para Windows x64
 
-## Abrir a interface
+1. Abra [Releases](https://github.com/ipedroni/modbutler/releases) e baixe o arquivo com final `windows-x64.zip` em **Assets**. Os links **Source code** são para desenvolvimento.
+2. Use **Extrair tudo** no Windows. Mantenha a pasta `app` ao lado de `Mod Butler.exe`.
+3. Abra **Mod Butler.exe**. A interface abre no navegador. Use **Encerrar** para desligar o servidor local.
+
+O pacote inclui o runtime e a interface compilada. Dispensa instalação de Python e Node.js. O executável não tem assinatura digital. Confira a origem e o SHA-256 publicado no lançamento. A desinstalação é experimental. Teste em uma cópia do jogo.
+
+## Executar pelo código-fonte
+
+Consulte a [constituição](CONSTITUTION.md). Para gerar o ZIP de distribuição no Windows x64, execute `pwsh -File ./harness/iniciar.ps1 -BuildOnly` e depois `../../../assets/shared/python/3.13/python.exe -I -B harness/portable.py`. O empacotador usa o compilador do .NET Framework 4 do Windows e grava o ZIP em `tests/results`. Para testar a inicialização sem abrir o navegador, execute `& '.\Mod Butler.exe' --check` na pasta extraída e confira o código de saída.
 
 Este repositório contém o código do aplicativo. O inicializador depende da área de ferramentas compartilhadas em `../../../assets`, com Python 3.13, Node.js 24 e a cópia verificada da coss ui. Esses recursos não são enviados com o projeto. Consulte [a documentação da stack](docs/stack.md) antes de executar um clone em outro computador.
 

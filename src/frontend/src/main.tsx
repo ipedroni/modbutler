@@ -11,7 +11,7 @@ import {ScrollArea} from '@coss/ui/components/scroll-area'
 import {Dialog,DialogTrigger,DialogPopup,DialogHeader,DialogTitle,DialogDescription} from '@coss/ui/components/dialog'
 import {Checkbox} from '@coss/ui/components/checkbox'
 import {Tabs,TabsList,TabsTab,TabsPanel} from '@coss/ui/components/tabs'
-import {ArrowDown,Box,FolderOpen,Gamepad2,RefreshCw,Search,PackageOpen,FileArchive,Layers3,ShieldCheck,TriangleAlert} from 'lucide-react'
+import {CornerDownRight,Box,FolderOpen,Gamepad2,RefreshCw,Search,PackageOpen,FileArchive,Layers3,ShieldCheck,TriangleAlert} from 'lucide-react'
 import '../vendor/styles/globals.css'
 import './style.css'
 
@@ -105,11 +105,11 @@ type Folder={children:Map<string,Folder>,files:{name:string;others?:string[]}[],
 function FolderContents({folder}:{folder:Folder}){
   return <ul>
     {Array.from(folder.children,([name,child])=><li key={name}>
-      <strong><ArrowDown aria-hidden="true"/>{name}</strong>
+      <strong><CornerDownRight aria-hidden="true"/>{name}</strong>
       <FolderContents folder={child}/>
     </li>)}
     {folder.files.map(({name,others})=><li key={name} className={others?'file-conflict':''}>
-      <span><ArrowDown aria-hidden="true"/><span title={name}>{name}</span></span>
+      <span><CornerDownRight aria-hidden="true"/><span title={name}>{name}</span></span>
       {others&&<div role="note" className="alert"><TriangleAlert aria-hidden="true"/>Conflito com {others.join(', ')}. Selecione apenas um dos mods.</div>}
     </li>)}
   </ul>
