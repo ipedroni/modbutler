@@ -11,7 +11,7 @@ import './style.css'
 
 declare const __APP_VERSION__: string
 
-type Mod = {name:string;sha:string;version:string|null;deps:Record<string,string>;known:boolean;installed:boolean;changed:boolean;found:number;files:string[];size:number}
+type Mod = {name:string;provides:string[];options:Record<string,string[]>;evidence:Record<string,string>;sha:string;version:string|null;deps:Record<string,string>;known:boolean;installed:boolean;changed:boolean;found:number;files:string[];size:number}
 type Scan = {id:string;mods:Mod[];issues:{name:string;reason:string}[]}
 type Plan = {count:number;warnings:string[];error?:string}
 async function request<T>(action:string,data:object):Promise<T>{
@@ -35,7 +35,7 @@ function App(){
   const install=tab==='install'
   const mods=scan?.mods??[]
   const review=(scan?.issues??[]).filter(i=>(i.name+" "+i.reason).toLowerCase().includes(query.toLowerCase()))
-  const visible=mods.filter(m=>(install||m.found)&&[m.name,...m.files].some(t=>t.toLowerCase().includes(query.toLowerCase())))
+  const visible=mods.filter(m=>(install||m.found)&&[m.name,...m.provides,...m.files].some(t=>t.toLowerCase().includes(query.toLowerCase())))
   const hidden=selection.filter(n=>!visible.some(m=>m.name===n)).length
   function change(next:string[]){
     select(next);setPlan(undefined);setError('');setOutput('')
@@ -95,14 +95,25 @@ function App(){
       {!query&&install&&<Button variant="outline" disabled={!!busy} onClick={()=>browse('folder')}><FolderOpen/>Escolher pasta dos ZIPs</Button>}
     </Card>:<section className="gridmods">{visible.map(m=>{
       const selected=selection.includes(m.name)
-      const missing=Object.entries(m.deps).filter(([name,v])=>!mods.some(d=>d.name===name&&(d.installed||selection.includes(name))&&(v==='*'||v===d.version)))
       return <Card key={m.name} className={'mod '+(selected&&install?'selected':'')}>
         <label className="row"><Box/><strong>{m.name}</strong>{m.version&&<small>v{m.version}</small>}
           {install&&<Checkbox aria-label={m.name} checked={selected} disabled={!editable} onCheckedChange={value=>change(value?[...selection,m.name]:selection.filter(n=>n!==m.name))}/>}</label>
         <p>{m.changed?'Arquivo alterado':m.installed?'Instalado':!paths.game?'Sem verificação':m.found?'Instalação parcial':'Disponível'}{paths.game&&<> · {m.found} de {m.files.length} no disco</>}</p>
-        {m.files.some(f=>f.toLowerCase().endsWith(".dll"))&&<p className="warn">Contém DLL. Confira a origem do plugin antes de extrair.</p>}
-        {!m.known?<p className="warn">Dependências não informadas</p>:!Object.keys(m.deps).length?<p>Sem dependências obrigatórias</p>:<p className={missing.length?'warn':''}>Requer {Object.entries(m.deps).map(([n,v])=>n+(v==='*'?'':' '+v)).join(', ')}</p>}
-        {missing.map(([n,v])=>install&&mods.some(d=>d.name===n&&(v==='*'||v===d.version))?<Button key={n} variant="outline" disabled={!editable} onClick={()=>change([...selection,n])}>Selecionar {n}</Button>:<p key={n} className="warn">Falta {n} em versão compatível.</p>)}
+        {!!m.provides.length&&<p>Fornece <strong>{m.provides.join(', ')}</strong></p>}
+        {m.files.some(f=>/\.(dll|exe|asi)$/i.test(f))&&<p className="warn">Contém código nativo. Confira a origem antes de extrair.</p>}
+        {!m.known?<p className="warn">Sem manifesto de requisitos. A verificação é parcial.</p>:!Object.keys(m.deps).length&&<p>Sem dependências obrigatórias</p>}
+        {Object.entries(m.deps).map(([n,v])=>{
+          const options=m.options[n]
+          const chosen=options.find(k=>selection.includes(k))
+          const installed=options.find(k=>mods.some(d=>d.name===k&&d.installed))
+          const satisfied=installed||(install&&chosen)
+          return <div key={n}>
+            <p className={satisfied?'':'warn'}>Requer {n}{v==='*'?'':' '+v} · {installed?'no disco':satisfied?'na seleção':'pendente'}</p>
+            <p>{m.evidence[n]?'Detectado em '+m.evidence[n]:'Declarado no manifesto'}</p>
+            {!satisfied&&install&&(!options.length?<p>Inclua o ZIP compatível na pasta e verifique novamente.</p>:options.map(k=>
+              <Button key={k} title={k} variant="outline" disabled={!editable} onClick={()=>change([...selection,k])}>Selecionar {options.length===1?n:k}</Button>))}
+          </div>
+        })}
         <details><summary>Arquivos ({m.files.length})</summary>{m.files.map(f=><div key={f}>{f}</div>)}<p>SHA-256 do ZIP</p><code>{m.sha}</code></details>
       </Card>
     })}</section>}
@@ -125,7 +136,7 @@ function App(){
       </Tabs>
     </main>
     <footer><div className="wrap bar">{install?<><div aria-live="polite"><strong>{selection.length} {selection.length===1?'mod selecionado':'mods selecionados'}{hidden?' · '+hidden+' fora do filtro':''}{plan?.count?' · '+plan.count+(plan.count===1?' arquivo':' arquivos'):''}</strong>
-      <p>{!paths.game?'Escolha a pasta do jogo para gerar o ZIP.':mods.some(m=>selection.includes(m.name)&&!m.known)?'Verificação incompleta. Confira os requisitos não informados.':'O ZIP será salvo junto aos mods. A extração é manual.'}</p></div>
+      <p>{!paths.game?'Escolha a pasta do jogo para gerar o ZIP.':plan?.warnings.some(w=>w.includes("sem declaração"))?'Verificação incompleta. Confira os requisitos não informados.':'O ZIP será salvo junto aos mods. A extração é manual.'}</p></div>
       <div className="row">{!!selection.length&&<Button disabled={!!busy} variant="ghost" onClick={()=>change([])}>Limpar seleção</Button>}<Button disabled={!!busy||!paths.game||!plan?.count} onClick={generate}><FileArchive/>Gerar ZIP</Button></div></>:<strong>Somente consulta · Nenhum arquivo será removido</strong>}</div></footer>
   </>
 }

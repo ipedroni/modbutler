@@ -1,5 +1,12 @@
 # Histórico de versões do Mod Butler
 
+## v020 — 2026-12-29
+
+- A biblioteca reconhece CET, RED4ext e redscript pelos arquivos do pacote, mesmo quando o nome do ZIP inclui números, datas ou versões.
+- Os cartões mostram a ferramenta necessária e o arquivo que indica essa dependência. Selecione um ZIP compatível ou confira a instalação no disco.
+- A geração bloqueia componentes isolados, mais de um fornecedor selecionado para a mesma ferramenta e requisitos sem versão comprovada quando há exigência explícita. Os arquivos são empacotados sem execução.
+- O reconhecimento não autentica os binários nem garante compatibilidade com uma versão do jogo. Layouts diferentes dos documentados podem exigir revisão.
+
 ## v012 — 2026-12-29
 
 - O inicializador agora se chama **modbutler.cmd**. O harness pode testar a abertura dos arquivos de manutenção para escrita com -CheckWrite.

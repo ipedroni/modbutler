@@ -17,6 +17,9 @@ exe.parent.mkdir(parents=True)
 exe.touch()
 folder=root/'Mods'
 folder.mkdir()
+with zipfile.ZipFile(folder/'Compiler 1511.zip','w') as z:
+ z.writestr('engine/tools/scc.exe',b'fixture')
+ z.writestr('engine/config/base/scripts.ini',b'fixture')
 with zipfile.ZipFile(folder/'RED4ext.zip','w') as z:z.writestr('bin/x64/winmm.dll',b'fixture')
 for name,file in [('Hotkeys','r6/scripts/Hotkeys/keys.reds'),('Input Loader','r6/input/test.xml'),('Neon','archive/pc/mod/neon.archive.xl')]:
  p=folder/(name+'.zip')
@@ -45,8 +48,9 @@ try{
  await page.getByRole('checkbox',{name:'Hotkeys'}).click()
  await page.getByText(/Hotkeys exige/).waitFor()
  assert(await button('Gerar ZIP').isDisabled())
+ await button('Selecionar redscript').click()
  await button('Selecionar Input Loader').click()
- await page.locator('footer strong').filter({hasText:'2 arquivo'}).waitFor()
+ await page.locator('footer strong').filter({hasText:'4 arquivo'}).waitFor()
  await page.screenshot({path:'tests/results/selection.png'})
  await button('Gerar ZIP').click()
  await page.getByText(/ZIP pronto/).waitFor()
@@ -55,13 +59,13 @@ try{
 from pathlib import Path
 root=Path(sys.argv[1])
 with zipfile.ZipFile(next((root/'Mods').glob('mod-butler-*.zip'))) as z:
- assert len(z.namelist())==2
+ assert len(z.namelist())==4
  z.extractall(root/'Game')`)
  await button('Verificar novamente').click()
  await page.getByText(/Instalado/).first().waitFor()
  await page.getByRole('tab',{name:'Desinstalar'}).click()
  await page.getByText(/Somente consulta/).waitFor()
- assert.equal(await page.locator('.mod').count(),2)
+ assert.equal(await page.locator('.mod').count(),3)
  await page.getByRole('tab',{name:'Desinstalar',selected:true}).waitFor()
  await page.screenshot({path:'tests/results/check.png',animations:'disabled'})
  console.log('OK: seleção, bloqueio, ZIP, verificação e consulta')

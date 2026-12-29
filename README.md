@@ -69,6 +69,18 @@ Para A.zip, coloque A.json ao lado dele. Este é um formato local experimental. 
 
 Use "requires": {} somente se confirmou que não há requisitos obrigatórios. Sem declaração, o terminal avisa que a verificação está incompleta e permite gerar o ZIP. Não há descoberta automática de requisitos nem autenticação do autor do manifesto. Mantenha o ZIP de uma dependência instalada no catálogo para que o programa possa conferir os arquivos.
 
+### CET, RED4ext e redscript
+
+Mantenha os ZIPs das ferramentas junto aos mods. A biblioteca identifica os conjuntos mínimos abaixo independentemente do nome do ZIP. Se a ferramenta já estiver instalada, o aplicativo confere todos os arquivos do ZIP no disco. Sem esse ZIP não há comprovação. Os cartões mostram a dependência detectada e permitem selecionar o pacote correspondente.
+
+| Ferramenta | Arquivos exigidos no mesmo ZIP | Quando o núcleo exige a ferramenta |
+|---|---|---|
+| CET | bin/x64/global.ini, bin/x64/version.dll e bin/x64/plugins/cyber_engine_tweaks.asi | init.lua na raiz de um mod do CET |
+| RED4ext | bin/x64/winmm.dll e red4ext/RED4ext.dll | DLL de plugin aceita em red4ext/plugins/ |
+| redscript | engine/tools/scc.exe e engine/config/base/scripts.ini | Arquivos .reds em r6/scripts/ |
+
+O manifesto também aceita CET, Cyber Engine Tweaks, RED4ext e redscript como identificadores. Uma versão exata precisa constar no manifesto vinculado ao ZIP da ferramenta. As regras estruturais se somam aos requisitos declarados. Outras dependências podem exigir um manifesto. O aplicativo aceita apenas caminhos auxiliares previstos e bloqueia o pacote inteiro se houver entradas incompatíveis. Verifique a procedência dos binários antes de qualquer extração.
+
 ### Limites desta versão
 
 
@@ -85,4 +97,4 @@ Use "requires": {} somente se confirmou que não há requisitos obrigatórios. S
 
 Aceita pacotes mistos e remove uma pasta externa única quando os destinos internos correspondem aos formatos aceitos. Um arquivo incompatível impede a inclusão do pacote inteiro. Não execute scripts de origem desconhecida. O programa não executa os scripts nem confirma que o jogo os carregou. A validação de caminhos não detecta todas as variantes opcionais. Confira o conteúdo antes da extração.
 
-O limite é de 4.096 entradas, 2 GiB descompactados e expansão de até 200 vezes por arquivo. O prefixo mod-butler- é reservado para saídas. Arquivos .xl podem ser vazios e têm uma tolerância acumulada de 16 MiB acima da razão de compressão por ZIP. Caminhos como bin/x64/winmm.dll, bin/x64/global.ini e engine/config/base/scripts.ini continuam fora da seleção. O aplicativo não autentica plugins nativos. Confira a origem antes de extrair. Não há inventário oficial completo, garantia contra alterações simultâneas, histórico ou desinstalação. Não use na instalação real.
+O limite é de 4.096 entradas, 2 GiB descompactados e expansão de até 200 vezes por arquivo. O prefixo mod-butler- é reservado para saídas. Arquivos .xl podem ser vazios e têm uma tolerância acumulada de 16 MiB acima da razão de compressão por ZIP. Arquivos isolados das três ferramentas ficam fora da seleção. O aplicativo não autentica plugins nativos. Confira a origem antes de extrair. Não há inventário oficial completo, garantia contra alterações simultâneas, histórico ou desinstalação. Não use na instalação real.

@@ -35,6 +35,58 @@ class Packages(unittest.TestCase):
     def scan(self):
         return b.catalog(self.folder, self.game)
 
+    def framework(self, name, label=None):
+        paths, _ = b.FRAMEWORKS[name]
+        return self.add(label or name, files={p: "fixture" for p in paths})
+
+    def test_tools_by_content(self):
+        fixtures = {
+            "CET 107 download": ["bin/x64/global.ini", "bin/x64/version.dll",
+                "bin/x64/plugins/cyber_engine_tweaks.asi", "bin/x64/LICENSE-MIT",
+                "bin/x64/plugins/cyber_engine_tweaks/tweakdb/usedhashes.kark",
+                "bin/x64/plugins/cyber_engine_tweaks/scripts/startup.lua",
+                "bin/x64/plugins/cyber_engine_tweaks/fonts/font.ttf"],
+            "Wrapper 2380": ["bin/x64/winmm.dll", "red4ext/RED4ext.dll",
+                "red4ext/THIRD_PARTY_LICENSES.txt", "red4ext/LICENSE.txt"],
+            "Compiler 1511": ["engine/tools/scc.exe", "engine/config/base/scripts.ini"]
+        }
+        for name, paths in fixtures.items():
+            self.add(name, files={"Game/" + path: "fixture" for path in paths})
+        self.add("Mix", {"Cyber Engine Tweaks": "1"}, {
+            "bin/x64/plugins/cyber_engine_tweaks/mods/Demo/init.lua": "fixture",
+            "red4ext/plugins/Codeware/Codeware.dll": "fixture",
+            "r6/scripts/demo.reds": "fixture"})
+        mods = self.scan()
+        self.assertEqual(mods["Mix"]["deps"], {"CET": "1", "RED4ext": "*", "redscript": "*"})
+        for missing in fixtures:
+            with self.assertRaisesRegex(ValueError, "exige"):
+                b.plan(mods, ["Mix"] + [key for key in fixtures if key != missing])
+        b.generate(self.folder, self.game, ["Mix", *fixtures], self.out, mods)
+        with ZipFile(self.out) as z:
+            self.assertEqual(len(z.namelist()), 3 + sum(map(len, fixtures.values())))
+        for paths in fixtures.values():
+            for path in paths:
+                dest = self.game / path
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text("fixture")
+        self.assertEqual(len(b.plan(self.scan(), ["Mix"])), 3)
+        (self.game / "engine/tools/scc.exe").write_text("changed")
+        with self.assertRaisesRegex(ValueError, "exige redscript"):
+            b.plan(self.scan(), ["Mix"])
+
+    def test_framework_identity(self):
+        self.add("CET")
+        self.add("Client", {"CET": "1"})
+        with self.assertRaisesRegex(ValueError, "exige CET"):
+            b.plan(self.scan(), ["Client", "CET"])
+        self.framework("CET", "CET A")
+        self.framework("CET", "CET B")
+        with self.assertRaisesRegex(ValueError, "apenas um"):
+            b.plan(self.scan(), ["Client", "CET A", "CET B"])
+        self.add("Client", {"CET": "2"})
+        with self.assertRaisesRegex(ValueError, "exige CET"):
+            b.plan(self.scan(), ["Client", "CET A"])
+
     def test_cli(self):
         self.add("A")
         self.add("B")
@@ -109,9 +161,11 @@ class Packages(unittest.TestCase):
                  "bin/x64/plugins/cyber_engine_tweaks/mods/Demo/init.lua",
                  "bin/x64/plugins/cyber_engine_tweaks/mods/Demo/data/config.json"]
         self.add("Mixed", files={"Cyberpunk 2077/" + n: n for n in names})
-        b.generate(self.folder, self.game, ["Mixed"], self.out, self.scan())
+        for tool in ("CET", "redscript"):
+            self.framework(tool)
+        b.generate(self.folder, self.game, ["Mixed", "CET", "redscript"], self.out, self.scan())
         with ZipFile(self.out) as z:
-            self.assertEqual(z.namelist(), names)
+            self.assertEqual(z.namelist()[:len(names)], names)
             for name in names:
                 self.assertEqual(z.read(name).decode(), name)
         self.assertFalse((self.game / "r6").exists())
@@ -139,9 +193,12 @@ class Packages(unittest.TestCase):
         self.add("Codeware", files={single: "fixture"})
         self.add("Wrapped", files={"Bundle/" + single: "fixture"})
         self.assertIn(single.lower(), self.scan()["Wrapped"]["files"])
-        b.generate(self.folder, self.game, ["Mixed", "Codeware"], self.out, self.scan())
+        with self.assertRaisesRegex(ValueError, "exige RED4ext"):
+            b.plan(self.scan(), ["Codeware"])
+        self.framework("RED4ext")
+        b.generate(self.folder, self.game, ["Mixed", "Codeware", "RED4ext"], self.out, self.scan())
         with ZipFile(self.out) as z:
-            self.assertCountEqual(z.namelist(), paths + [single])
+            self.assertCountEqual(z.namelist(), paths + [single] + list(b.FRAMEWORKS["RED4ext"][0]))
         self.assertFalse((self.game / "red4ext").exists())
 
     def test_review_whole_package(self):

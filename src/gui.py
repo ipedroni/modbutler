@@ -52,6 +52,9 @@ class Session:
                 files = list(mod["files"].values())
                 cards.append(dict(name=name, sha=mod["sha"], version=mod["version"], deps=mod["deps"],
                                   known=mod["known"], installed=mod["installed"],
+                                  provides=mod["provides"], evidence=mod["evidence"],
+                                  options={dep: list(b.candidates(mods, dep, version))
+                                           for dep, version in mod["deps"].items()},
                                   changed=any(f[4] is False for f in files),
                                   found=sum(f[4] is not None for f in files),
                                   files=[f[0] for f in files], size=sum(f[2] for f in files)))

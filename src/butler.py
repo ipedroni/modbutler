@@ -74,6 +74,65 @@ FORMATS = (
 )
 
 
+# Conjuntos mínimos de identificação. A estrutura não autentica os binários.
+FRAMEWORKS = {
+    "CET": (
+        {"bin/x64/version.dll", "bin/x64/plugins/cyber_engine_tweaks.asi", "bin/x64/global.ini"},
+        (r"bin/x64/license(?:-exception|-mit)?",
+         r"bin/x64/plugins/cyber_engine_tweaks\.pdb",
+         r"bin/x64/plugins/cyber_engine_tweaks/(?:thirdparty_licenses|tweakdb/(?:usedhashes|tweakdbstr)\.kark)",
+         r"bin/x64/plugins/cyber_engine_tweaks/(?:fonts|scripts)/(?:[^/]+/)*[^/]+\.(?:lua|ttf|otf|txt|json|md)")),
+    "RED4ext": (
+        {"bin/x64/winmm.dll", "red4ext/red4ext.dll"},
+        (r"red4ext/(?:license\.txt|third_party_licenses\.txt|red4ext\.pdb)",
+         r"bin/x64/(?:winmm|red4ext\.loader)\.pdb")),
+    "redscript": (
+        {"engine/tools/scc.exe", "engine/config/base/scripts.ini"},
+        (r"engine/tools/scc\.pdb",)),
+}
+ALIASES = {name.lower(): name for name in FRAMEWORKS}
+ALIASES.update({"cyber engine tweaks": "CET", "cyber_engine_tweaks": "CET"})
+
+
+def framework_info(keys):
+    provided = []
+    extra = []
+    for name, (required, patterns) in FRAMEWORKS.items():
+        if required.intersection(keys):
+            missing = sorted(required.difference(keys))
+            require(not missing, f"{name} incompleto. Confira {', '.join(sorted(required))}.")
+            provided.append(name)
+            extra.extend(patterns)
+            extra.extend(map(re.escape, required))
+    return provided, extra
+
+
+def requirements(files, declared):
+    deps = {}
+    for key, version in declared.items():
+        name = ALIASES.get(key.casefold(), key)
+        require(name not in deps or deps[name] == version, f"Requisitos divergentes para {name}")
+        deps[name] = version
+    evidence = {}
+    for key, item in files.items():
+        if key.startswith("r6/scripts/") and key.endswith(".reds"):
+            evidence["redscript"] = item[0]
+        if key.startswith("red4ext/plugins/") and key.endswith(".dll"):
+            evidence["RED4ext"] = item[0]
+        if re.fullmatch(r"bin/x64/plugins/cyber_engine_tweaks/mods/[^/]+/init\.lua", key):
+            evidence["CET"] = item[0]
+    for name in evidence:
+        deps.setdefault(name, "*")
+    return deps, evidence
+
+
+def candidates(mods, name, version):
+    for key, mod in mods.items():
+        matches = name in mod["provides"] if name in FRAMEWORKS else key == name
+        if matches and (version == "*" or version == mod["version"]):
+            yield key
+
+
 def layout(items):
     paths = []
     for item in items:
@@ -100,6 +159,10 @@ def inspect_zip(path, game):
     with ZipFile(path) as archive:
         require(len(archive.filelist) <= MAX_FILES, "Entradas demais")
         wrap = layout(archive.filelist)
+        names = [item.orig_filename.replace("\\", "/") for item in archive.filelist]
+        keys = {(n.partition("/")[2] if wrap else n).casefold() for n in names if not n.endswith("/")}
+        _, extra = framework_info(keys)
+        formats = (*FORMATS, *extra)
         for item in archive.infolist():
             name = item.orig_filename.replace("\\", "/")
             mode = stat.S_IFMT(item.external_attr >> 16)
@@ -112,7 +175,7 @@ def inspect_zip(path, game):
             if wrap:
                 name = name.partition("/")[2]
             key = name.casefold()
-            require(any(re.fullmatch(pattern, key) for pattern in FORMATS)
+            require(any(re.fullmatch(pattern, key) for pattern in formats)
                     and mode != stat.S_IFDIR, f"Caminho sem suporte para o ZIP consolidado: {name}")
             require(key not in files, f"Caminho duplicado: {name}")
             total += item.file_size
@@ -162,7 +225,10 @@ def catalog(folder, game, report=print, rejected=None):
                     and all(k.strip() and type(v) is str and v.strip() for k, v in deps.items()),
                     "Versão ou requisitos inválidos")
             files = inspect_zip(path, game)
+            provides, _ = framework_info(files.keys())
+            deps, evidence = requirements(files, deps)
             result[path.stem] = dict(path=path, sha=fingerprint, version=version,
+                                     provides=provides, evidence=evidence,
                                      deps=deps, known="requires" in data, files=files,
                                      installed=all(f[4] for f in files.values()))
         except (ValueError, OSError, BadZipFile, RuntimeError, zlib.error, EOFError) as exc:
@@ -174,10 +240,20 @@ def catalog(folder, game, report=print, rejected=None):
 
 
 def plan(mods, selection, report=print):
-    pending = [(name, "*", "seleção") for name in selection]
+    for framework in FRAMEWORKS:
+        providers = [k for k in candidates(mods, framework, "*") if k in selection]
+        require(len(providers) <= 1, f"Selecione apenas um pacote de {framework}.")
+    pending = [(name, "*", None) for name in selection]
     checked = set()
     while pending:
         name, version, parent = pending.pop()
+        if parent is not None:
+            options = list(candidates(mods, name, version))
+            selected = [k for k in options if k in selection]
+            available = selected or [k for k in options if mods[k]["installed"]]
+            require(available, f"{parent} exige {name} ({version}). Selecione ou verifique o pacote compatível.")
+            require(len(available) == 1, f"Escolha qual pacote fornece {name}.")
+            name = available[0]
         mod = mods.get(name)
         require(mod and (name in selection or mod["installed"])
                 and (version == "*" or version == mod["version"]),
@@ -185,7 +261,7 @@ def plan(mods, selection, report=print):
         if name in checked:
             continue
         checked.add(name)
-        if any(k.endswith(".dll") for k in mod["files"]):
+        if any(k.endswith((".dll", ".exe", ".asi")) for k in mod["files"]):
             report(f"{name}: contém um plugin nativo. Confira a origem antes da extração.")
         if not mod["known"]:
             report(f"{name}: sem declaração de dependências. Verificação incompleta.")
