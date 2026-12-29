@@ -1,5 +1,11 @@
 # Histórico de versões do Mod Butler
 
+## v080 — 2026-12-29
+
+- Os cartões passam de 304 para 168 px. Mostram o nome, o estado, o total de arquivos e um resumo das dependências.
+- **Ver pendências** abre os requisitos em falta primeiro. **Detalhes** reúne arquivos, avisos e informações do Nexus. A rolagem fica na janela de detalhes.
+- Corrige o deslocamento da barra vertical na página e nos detalhes. O indicador percorre o trilho sem ultrapassar seus limites.
+
 ## v071 — 2026-12-29
 
 - A página e os cartões usam barras de rolagem discretas inspiradas no Pila. A biblioteca exibe cartões de tamanho uniforme em duas colunas a partir de 820 px e uma em janelas menores. Os detalhes têm rolagem própria e o nome completo do ZIP fica em Arquivos.

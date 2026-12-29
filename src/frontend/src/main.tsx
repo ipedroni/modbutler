@@ -6,6 +6,7 @@ import {Input} from '@coss/ui/components/input'
 import {Spinner} from '@coss/ui/components/spinner'
 import {Progress,ProgressLabel,ProgressTrack,ProgressIndicator} from '@coss/ui/components/progress'
 import {ScrollArea} from '@coss/ui/components/scroll-area'
+import {Dialog,DialogTrigger,DialogPopup,DialogHeader,DialogTitle,DialogDescription} from '@coss/ui/components/dialog'
 import {Checkbox} from '@coss/ui/components/checkbox'
 import {Tabs,TabsList,TabsTab,TabsPanel} from '@coss/ui/components/tabs'
 import {Box,FolderOpen,Gamepad2,RefreshCw,Search,PackageOpen,FileArchive,Layers3,ShieldCheck,TriangleAlert} from 'lucide-react'
@@ -204,23 +205,46 @@ function App(){
       {!query&&install&&<Button variant="outline" disabled={!!busy||!!reading||associating} onClick={()=>browse('folder')}><FolderOpen/>Escolher pasta dos ZIPs</Button>}
     </Card>:<section className="gridmods">{visible.map(m=>{
       const selected=selection.includes(m.name)
+      const displayName=m.nexus?.name||m.provides.join(', ')
+      const title=displayName&&mods.filter(d=>(d.nexus?.name||d.provides.join(', '))===displayName).length===1?displayName:m.name
+      const state=m.changed?'Arquivo alterado':m.update?'Versão diferente':m.installed?'Instalado':!scan?.gameReady?'Sem verificação':m.found?'Instalação parcial':'Disponível'
+      const native=m.files.some(f=>/\.(dll|exe|asi)$/i.test(f))
+      const needs=Object.entries(m.deps).map(([n,v])=>{
+        const options=m.options[n]
+        const chosen=install&&options.some(k=>selection.includes(k))
+        const installed=options.some(k=>mods.some(d=>d.name===k&&d.installed))
+        return {n,v,options,installed,satisfied:chosen||installed}
+      }).sort((a,b)=>Number(a.satisfied)-Number(b.satisfied))
+      const pending=needs.filter(d=>!d.satisfied)
+      const incomplete=!m.known||m.nexus?.partial||m.notice==='offline'
+      const summary=pending.length>1?pending.length+' dependências pendentes'
+        :pending.length?'Falta '+(m.remote[pending[0].n]||pending[0].n)
+        :m.notice==='offline'?'Nexus indisponível':m.notice==='missing'?'Sem link do Nexus':incomplete?'Verificação parcial':needs.length?'Dependências atendidas':'Sem dependências obrigatórias'
       return <Card key={m.name} className={'mod '+(selected&&install?'selected':'')}>
-        <label className="row"><Box/><strong title={m.name}>{m.name}</strong>{m.version&&<small title={m.version}>v{m.version}</small>}
+        <label className="row"><Box/><strong title={m.name}>{title}</strong>{m.version&&<small title={m.version}>v{m.version}</small>}
           {install&&<Checkbox aria-label={m.name} checked={selected} disabled={!editable} onCheckedChange={value=>change(value?[...selection,m.name]:selection.filter(n=>n!==m.name))}/>}</label>
-        <p>{m.changed?'Arquivo alterado':m.update?'Versão diferente':m.installed?'Instalado':!scan?.gameReady?'Sem verificação':m.found?'Instalação parcial':'Disponível'}{scan?.gameReady&&<> · {m.found} de {m.files.length} no disco</>}</p>
+        <p className="state">{state} · {m.files.length} {m.files.length===1?'arquivo':'arquivos'}</p>
+        <Dialog>
+          <div className="card-actions">
+            <span title={summary} className={pending.length||incomplete?'warn':''}>{summary}</span>
+            <DialogTrigger render={<Button variant="ghost"/>}>{pending.length?'Ver pendências':'Detalhes'}</DialogTrigger>
+          </div>
+          <DialogPopup className="mod-popup" closeProps={{'aria-label':'Fechar'}}>
+            <DialogHeader><DialogTitle>{title}</DialogTitle>
+              <DialogDescription>{state}{scan?.gameReady&&' · '+m.found+' de '+m.files.length+' no disco'}</DialogDescription>
+            </DialogHeader>
         <ScrollArea className="mod-body" role="region" aria-label={"Detalhes de "+m.name}>
+        <p>{m.name}.zip</p>
         {!!m.provides.length&&<p>Fornece <strong>{m.provides.join(', ')}</strong></p>}
-        {m.files.some(f=>/\.(dll|exe|asi)$/i.test(f))&&<p className="warn">Contém código nativo. Confira a origem antes de extrair.</p>}
-        {!m.known?<p className="warn">Sem manifesto local. A verificação é parcial.</p>:!Object.keys(m.deps).length&&<p>Sem dependências obrigatórias</p>}
-        {Object.entries(m.deps).map(([n,v])=>{
-          const options=m.options[n]
-          const chosen=options.find(k=>selection.includes(k))
-          const installed=options.find(k=>mods.some(d=>d.name===k&&d.installed))
-          const satisfied=installed||(install&&chosen)
-          return <div key={n}>
-            <p className={satisfied?'':'warn'}>Requer {m.remote[n]||n}{v==='*'?'':' '+v} · {installed?'no disco':satisfied?'na seleção':'pendente'}</p>
-            <p>{m.remote[n]?"Nexus Mods · "+n:m.evidence[n]?'Detectado em '+m.evidence[n]:'Declarado no manifesto'}</p>
-            {!satisfied&&install&&(!options.length?<p>Inclua o ZIP compatível na pasta e verifique novamente.</p>:options.map(k=>
+        {native&&install&&<p className="warn">Este mod inclui código que o jogo pode executar. Confira a origem antes de extrair.</p>}
+        <h3>Dependências</h3>
+        {!m.known&&<p>Não há lista local de requisitos. Confira a página do mod.</p>}
+        {m.known&&!needs.length&&<p>Sem dependências obrigatórias.</p>}
+        {needs.map(({n,v,options,installed,satisfied})=>{
+          return <div className="dep" key={n}>
+            <p className={satisfied?'':'warn'}><strong>{m.remote[n]||n}{v==='*'?'':' '+v}</strong> · {installed?'instalado':satisfied?'na seleção':'pendente'}</p>
+            <details><summary>Como identificamos</summary>{m.remote[n]?"Nexus Mods · "+n:m.evidence[n]?'Arquivo '+m.evidence[n]:'Lista de requisitos do ZIP'}</details>
+            {!satisfied&&install&&(!options.length?<p>Adicione o ZIP à pasta e clique em Verificar novamente.</p>:options.map(k=>
               <Button key={k} title={k} variant="outline" disabled={!editable} onClick={()=>change([...selection,k])}>Selecionar {options.length===1?(m.remote[n]||n):k}</Button>))}
           </div>
         })}
@@ -229,8 +253,10 @@ function App(){
           change(selection.filter(n=>next.mods.some(d=>d.name===n&&d.sha===mods.find(x=>x.name===n)?.sha)))
           setScan(next);setTime(new Date().toLocaleTimeString("pt-BR"))
         }}/>}
-        <details className="files"><summary>Arquivos ({m.files.length})</summary><p>ZIP de origem</p><div>{m.name}.zip</div>{m.files.map(f=><div key={f}>{f}</div>)}<p>SHA-256 do ZIP</p><code>{m.sha}</code></details>
+        <details className="files"><summary>Arquivos ({m.files.length})</summary>{m.files.map(f=><div key={f}>{f}</div>)}<p>SHA-256 do ZIP</p><code>{m.sha}</code></details>
         </ScrollArea>
+          </DialogPopup>
+        </Dialog>
       </Card>
     })}</section>}
   </>
@@ -259,7 +285,7 @@ function App(){
       </Tabs>
     </main></ScrollArea>
     <footer><div className="wrap bar">{install?<><div aria-live="polite"><strong>{selection.length} {selection.length===1?'mod selecionado':'mods selecionados'}{hidden?' · '+hidden+' fora do filtro':''}{plan?.count?' · '+plan.count+(plan.count===1?' arquivo':' arquivos'):''}</strong>
-      <p id="zip-hint">{blocked||(plan?.changes?.length?'Atualização · Confira a lista de arquivos antes de extrair.':plan?.warnings.some(w=>w.includes("sem declaração"))?'Verificação incompleta. Confira os requisitos não informados.':'O ZIP será salvo junto aos mods. A extração é manual.')}</p></div>
+      <p id="zip-hint">{blocked||(plan?.changes?.length?'Atualização · Confira a lista de arquivos antes de extrair.':plan?.warnings.some(w=>w.includes("sem declaração"))?'Verificação parcial. Confira os requisitos nas páginas dos mods.':'O ZIP será salvo junto aos mods. A extração é manual.')}</p></div>
       <div className="row">{!!selection.length&&<Button disabled={!!busy||!!reading||associating} variant="ghost" onClick={()=>change([])}>Limpar seleção</Button>}<Button className="generate" aria-describedby="zip-hint" disabled={!!blocked} onClick={generate}><FileArchive/>Gerar ZIP</Button></div></>:<strong>Somente consulta · Nenhum arquivo será removido</strong>}</div></footer>
   </>
 }

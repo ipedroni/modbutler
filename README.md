@@ -113,6 +113,10 @@ Para um arquivo diferente, a interface compara o conteúdo no disco com o histó
 
 O terminal sem interface não consulta o histórico e continua bloqueando arquivos diferentes. Arquivos modificados sem comprovação, compartilhados ou de origem incerta permanecem protegidos.
 
+### Cartões dos mods
+
+Use a caixa de seleção ao lado do nome. Abra **Ver pendências** para escolher dependências disponíveis. **Detalhes** mostra o nome original do ZIP, os requisitos e os arquivos. Na aba Instalar, o painel Nexus permite informar ou corrigir a URL. Feche com **Esc** para voltar à grade.
+
 ### Como acompanhar a leitura
 
 A primeira barra conta os ZIPs examinados, inclusive os rejeitados. A segunda conta os mods aceitos e mostra a origem da verificação. O percentual de cada etapa mede itens concluídos. Um arquivo grande pode demorar mais que os demais. A segunda etapa também inclui a análise local de mods sem ID do Nexus.

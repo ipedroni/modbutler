@@ -71,7 +71,7 @@ try{
  async function checkGrid(width,columns){
    await page.setViewportSize({width,height:900})
    const cards=await page.locator('.mod').evaluateAll(nodes=>nodes.map(n=>{
-     const box=n.getBoundingClientRect(), body=n.querySelector('.mod-body [data-slot=scroll-area-viewport]')
+     const box=n.getBoundingClientRect(), body=n
      return [box.x,box.width,box.height,body.scrollWidth<=body.clientWidth+1]
    }))
    assert.equal(cards.length,4)
@@ -84,24 +84,54 @@ try{
  await checkGrid(820,2)
  await checkGrid(1200,2)
  const longCard=page.locator('.mod').filter({hasText:'Neon Long title'})
- await longCard.getByText(/^Arquivos /).click()
- await longCard.getByText('ZIP de origem').scrollIntoViewIfNeeded()
- await checkGrid(1200,2)
- await longCard.getByText(/^Arquivos /).click()
- const scroll=longCard.locator('[data-slot=scroll-area-viewport]')
+ const dialog=page.getByRole('dialog')
+ async function closeDetails(){
+   await page.keyboard.press('Escape')
+   await dialog.waitFor({state:'detached'})
+ }
+ await longCard.getByText('Ver pendências').click()
+ const scroll=dialog.locator('[data-slot=scroll-area-viewport]')
  await scroll.evaluate(node=>node.scrollTop=node.scrollHeight)
  assert(await scroll.evaluate(node=>node.scrollTop>0))
- const thumb=longCard.locator('[data-orientation=vertical]>[data-slot=scroll-area-thumb]')
+ const thumb=dialog.locator('[data-orientation=vertical]>[data-slot=scroll-area-thumb]')
  await thumb.waitFor()
+ async function checkThumb(area){
+   const viewport=area.locator(':scope > [data-slot=scroll-area-viewport]')
+   const handle=area.locator(':scope > [data-orientation=vertical] > [data-slot=scroll-area-thumb]')
+   for(const fraction of [0,0.5,1]){
+     await viewport.evaluate((el,f)=>{el.scrollTop=(el.scrollHeight-el.clientHeight)*f},fraction)
+     const bounds=await handle.evaluate(async el=>{
+       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+       const bar=el.getBoundingClientRect(), track=el.parentElement.getBoundingClientRect()
+       const root=el.parentElement.parentElement.getBoundingClientRect()
+       return {top:bar.top-track.top,bottom:track.bottom-bar.bottom,
+               inside:bar.top>=root.top-1&&bar.bottom<=root.bottom+1}
+     })
+     assert(bounds.inside&&bounds.top>=-1&&bounds.bottom>=-1,
+            'Barra fora da área: '+JSON.stringify(bounds))
+     if(fraction===0)assert(Math.abs(bounds.top)<=1)
+     if(fraction===1)assert(Math.abs(bounds.bottom)<=1)
+   }
+ }
+ await checkThumb(dialog.locator('.mod-body'))
+ await dialog.getByText(/^Arquivos /).click()
+ await checkThumb(dialog.locator('.mod-body'))
+ await dialog.getByText(/^Arquivos /).click()
  assert.equal(await thumb.evaluate(node=>getComputedStyle(node).width),'5px')
+ await closeDetails()
+ await page.setViewportSize({width:1200,height:650})
+ await checkThumb(page.locator('.library-scroll'))
+ await page.setViewportSize({width:1200,height:900})
  await page.locator('.library-scroll > [data-slot=scroll-area-viewport]').evaluate(node=>node.scrollTop=0)
  await page.getByText(/Fora da seleção/).click()
  await page.getByText(/winmm.dll/).waitFor()
  await page.getByText('Ver caminhos e motivos').click()
  await page.getByText(/other.toml/).waitFor()
  await page.getByText(/Fora da seleção/).click()
- const hotkeys=page.locator('.mod').filter({hasText:'Hotkeys'})
- await page.getByText('Nexus · redscript').waitFor()
+ const hotkeys=dialog
+ const hotcard=page.locator('.mod').filter({hasText:'Hotkeys'})
+ await page.getByText('redscript',{exact:true}).waitFor()
+ await hotcard.getByText('Ver pendências').click()
  assert.equal(await page.getByLabel('URL do Nexus para Compiler 1511').count(),0)
  await hotkeys.getByLabel('URL do Nexus para Hotkeys').fill('https://example.com/erro')
  await hotkeys.getByText('Salvar URL').click()
@@ -115,15 +145,19 @@ try{
  await hotkeys.getByRole('button',{name:'Cancelar'}).click()
  assert.equal(await hotkeys.getByLabel('URL do Nexus para Hotkeys').count(),0)
  await page.reload()
- await hotkeys.getByText('Nexus · Hotkeys').waitFor()
+ await hotcard.getByText('Ver pendências').waitFor()
  assert.equal(await page.locator('#folder').inputValue(),resolve(root,'Mods'))
  assert.equal(await page.locator('#game').inputValue(),resolve(root,'Game'))
  await page.getByRole('checkbox',{name:'Hotkeys'}).click()
  await page.getByText(/Hotkeys exige/).waitFor()
  assert(await button('Gerar ZIP').isDisabled())
+ await hotcard.getByText('Ver pendências').click()
  await button('Selecionar redscript').click()
  await button('Selecionar Input Loader').click()
+ await closeDetails()
  await page.locator('footer strong').filter({hasText:'4 arquivo'}).waitFor()
+ await page.locator('.gridmods').evaluate(el=>el.scrollIntoView({block:'center'}))
+ await page.locator('.gridmods').screenshot({path:'tests/results/cards.png',animations:'disabled'})
  await page.screenshot({path:'tests/results/selection.png'})
  assert(await button('Gerar ZIP').isEnabled())
  await button('Gerar ZIP').click()
@@ -142,6 +176,8 @@ with zipfile.ZipFile(next((root/'Mods').glob('mod-butler-*.zip'))) as z:
  await page.getByText(/Somente consulta/).waitFor()
  assert.equal(await page.locator('.mod').count(),3)
  await page.getByRole('tab',{name:'Desinstalar',selected:true}).waitFor()
+ await page.locator('.gridmods').evaluate(el=>el.scrollIntoView({block:'center'}))
+ await page.locator('.gridmods').screenshot({path:'tests/results/installed.png',animations:'disabled'})
  await page.screenshot({path:'tests/results/check.png',animations:'disabled'})
  await page.getByRole('tab',{name:'Instalar',exact:true}).click()
  run(`import sys,zipfile

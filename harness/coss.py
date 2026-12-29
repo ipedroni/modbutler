@@ -8,7 +8,7 @@ if hashlib.sha256(source.read_bytes()).hexdigest() != '4b904840945c0753fc5022d6f
     raise ValueError("Revise a versão local da coss ui")
 files = ['lib/utils.ts', 'styles/globals.css', 'LICENSE']
 files += ['components/' + name + '.tsx' for name in
-          'button card input tabs checkbox spinner segmented-control progress scroll-area'.split()]
+          'button card input tabs checkbox spinner segmented-control progress scroll-area dialog'.split()]
 with zipfile.ZipFile(source) as z:
     for file in files:
         target = root / 'src/frontend/vendor' / file
