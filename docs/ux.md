@@ -12,12 +12,12 @@ Roteiro reproduzível em tests/ui.mjs no Edge, 1200 × 900. As capturas locais t
 
 O teste preencheu os caminhos diretamente. Não validou o diálogo nativo, leitores de tela, uso real de mods ou remoção.
 
-## Ajustes pendentes
+## Ajustes concluídos na v091
 
-- [ ] No rodapé do cartão de pastas, agrupar **Esquecer pastas** e **Verificar novamente** lado a lado, nessa ordem, no canto inferior direito.
-- [ ] Remover o SHA-256 do ZIP da janela de detalhes do mod. Manter a verificação interna de integridade.
-- [ ] Remover da janela de detalhes a mensagem “Confira no Nexus se precisa de **redscript**. requires at least version 0.5.0” sem alterar a checagem de dependências.
-- [ ] Exibir a seção do Nexus primeiro na janela de detalhes do mod, logo abaixo do cabeçalho.
+- [x] No rodapé do cartão de pastas, agrupar **Esquecer pastas** e **Verificar novamente** lado a lado, nessa ordem, no canto inferior direito.
+- [x] Remover o SHA-256 do ZIP da janela de detalhes do mod. Manter a verificação interna de integridade.
+- [x] Remover da janela de detalhes a mensagem “Confira no Nexus se precisa de **redscript**. requires at least version 0.5.0” sem alterar a checagem de dependências.
+- [x] Exibir a seção do Nexus primeiro na janela de detalhes do mod, logo abaixo do cabeçalho.
 
 ## Validação da v090 em 29/12/2026
 

@@ -19,7 +19,9 @@ small{padding:2px 8px;background:var(--muted);border-radius:7px}
 .folders{margin:13px 0 22px;padding-bottom:9px}
 .path{display:grid;grid-template-columns:158px minmax(0,1fr) auto;gap:14px}
 .path label{font-weight:500}
-.verify{border-top:1px solid var(--border);padding-top:7px;justify-content:space-between}
+.verify{border-top:1px solid var(--border);padding-top:7px;flex-wrap:wrap}
+.folder-actions{display:flex;gap:6px;margin-left:auto;justify-content:flex-end;flex-wrap:wrap}
+@media(max-width:480px){.folder-actions button{padding-inline:6px;font-size:13px}}
 .search{position:relative;width:min(100%,300px)}
 .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);z-index:1;color:var(--muted-foreground)}
 .search input{padding-left:38px}
@@ -68,7 +70,6 @@ html:has(.library-scroll),body:has(.library-scroll){overflow:hidden;scrollbar-wi
 [data-slot=scroll-area-thumb]:active{cursor:grabbing}
 @media(prefers-reduced-motion:reduce){[data-slot=scroll-area-scrollbar]{transition:none!important}}
 .mod-body button{max-width:100%;height:auto;min-height:34px;white-space:normal;overflow-wrap:anywhere}
-.mod-body .nexus{margin-top:6px}
 .file-group h4,.file-group li>strong,.file-group li>span{display:flex;align-items:center;gap:8px}
 .file-group h4{font-weight:600}
 .file-group svg{width:15px;height:15px;flex:none;color:var(--muted-foreground)}
@@ -97,7 +98,7 @@ footer{position:fixed;bottom:0;left:0;right:0;border-top:1px solid var(--border)
 .review summary{color:var(--primary);font-weight:600}
 .review>div{margin-top:10px;border-top:1px solid var(--border);padding-top:10px;color:var(--foreground)}
 .review>p{margin-top:8px}
-.nexus>*,.nexus>div>*{margin-top:8px}
+.nexus>*+*{margin-top:8px}
 .nexus>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .nexus a{display:block;color:var(--primary);text-decoration:underline}
 @media(max-width:560px){header .local{display:none}header button{margin-left:auto}}

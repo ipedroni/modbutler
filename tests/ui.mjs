@@ -40,8 +40,9 @@ def slow_hash(path):
 butler.file_hash=slow_hash
 def fixture(number):
  time.sleep(0.75)
+ nodes=[dict(modId='1511',gameId='3333',externalRequirement=False,notes='requires at least version 0.5.0',modName='redscript')] if number=='111' else []
  return {'data':{'mod':{'modId':number,'name':{'1511':'redscript','111':'Hotkeys'}[number],
- 'legacyModRequirementsEnabled':True,'modRequirements':{'nexusRequirements':{'nodes':[],'totalCount':0},'dlcRequirements':[]}}}}
+ 'legacyModRequirementsEnabled':True,'modRequirements':{'nexusRequirements':{'nodes':nodes,'totalCount':len(nodes)},'dlcRequirements':[]}}}}
 nexus.fetch=fixture
 runpy.run_path('src/gui.py',run_name='__main__')`
 const server=spawn(py,['-I','-B','-c',fixtureServer,'--no-browser'],{stdio:['ignore','pipe','inherit'],env:{...process.env,LOCALAPPDATA:root}})
@@ -83,6 +84,11 @@ try{
    assert.equal(new Set(cards.map(c=>c[1])).size,1)
    assert.equal(new Set(cards.map(c=>c[2])).size,1)
    assert(cards.every(c=>c[3]))
+   assert(await page.locator('.verify').evaluate(row=>{
+     const [forget,check]=Array.from(row.querySelectorAll('button'),b=>b.getBoundingClientRect())
+     return forget.top===check.top && check.left>=forget.right && check.left-forget.right<12 &&
+       Math.abs(row.getBoundingClientRect().right-check.right)<1
+   }))
  }
  await checkGrid(390,1)
  await checkGrid(820,2)
@@ -155,6 +161,9 @@ try{
  await hotkeys.getByLabel('URL do Nexus para Hotkeys').fill('https://www.nexusmods.com/cyberpunk2077/mods/111')
  await hotkeys.getByText('Salvar URL').click()
  await hotkeys.getByRole('link',{name:/Hotkeys no Nexus/}).waitFor()
+ assert.equal(await hotkeys.locator('[data-slot=scroll-area-content] > .nexus:first-child').count(),1)
+ assert.doesNotMatch(await hotkeys.innerText(),/SHA-256|[a-f0-9]{64}|Confira no Nexus se precisa|requires at least/i)
+ await hotkeys.getByRole('button',{name:'Selecionar redscript'}).waitFor()
  assert.equal(await hotkeys.locator('.nexus p').count(),0)
  await hotkeys.getByRole('button',{name:'Trocar página do Nexus'}).click()
  await hotkeys.getByText(/sem alterar seus arquivos/).waitFor()

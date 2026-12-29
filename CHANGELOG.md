@@ -1,5 +1,10 @@
 # Histórico de versões do Mod Butler
 
+## v091 — 2026-12-29
+
+- Os botões do cartão de pastas ficam juntos à direita.
+- Nos detalhes da instalação, o Nexus aparece primeiro. O hash do ZIP e os lembretes de conferência manual saíram da janela. As verificações internas continuam ativas.
+
 ## v090 — 2026-12-29
 
 - Ao gerar o ZIP, confira quais mods precisam de dependências. Inclua os pacotes disponíveis ou confirme a criação sem eles.

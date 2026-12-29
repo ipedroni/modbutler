@@ -275,12 +275,18 @@ function App(){
               <DialogDescription>{state}{scan?.gameReady&&' · '+m.found+' de '+m.files.length+' no disco'}</DialogDescription>
             </DialogHeader>
         <ScrollArea className="mod-body" role="region" aria-label={"Detalhes de "+m.name}>
+        {install&&scan&&<NexusPanel saving={setAssociating} notify={notify} key={scan.id} mod={m} scanId={scan.id} disabled={!!busy||!!reading||associating} apply={next=>{
+          change(selection.filter(n=>next.mods.some(d=>d.name===n&&d.sha===mods.find(x=>x.name===n)?.sha)))
+          setScan(next);setTime(new Date().toLocaleTimeString("pt-BR"))
+        }}/>}
+        {install&&m.notice==="offline"&&<p className="warn">{m.nexus?"Nexus indisponível. Usando a última consulta salva.":"Nexus indisponível. Apenas a análise local foi feita."}</p>}
+        {install&&m.nexus?.partial&&<p className="warn">A lista pode estar incompleta. Confira a página do mod.</p>}
         {!!m.provides.length&&<p>Fornece <strong>{m.provides.join(', ')}</strong></p>}
         {native&&install&&<div className="alert" role="note">
           <TriangleAlert aria-hidden="true" className="shrink-0"/>
           <div><strong>Confira a origem antes de extrair.</strong><br/>Este mod inclui código que o jogo pode executar.</div>
         </div>}
-        {(m.known||needs.length>0||(install&&m.nexus?.rows.some(row=>!row.enforce)))&&<h3>Dependências</h3>}
+        {(m.known||needs.length>0)&&<h3>Dependências</h3>}
         {m.known&&!needs.length&&<p>Nenhuma dependência obrigatória identificada.</p>}
         {needs.map(({n,v,options,installed,satisfied})=>{
           return <div className="dep" key={n}>
@@ -289,16 +295,7 @@ function App(){
               <Button key={k} title={k} variant="outline" disabled={!editable} onClick={()=>change([...selection,k])}>Selecionar {options.length===1?(m.remote[n]||n):k}</Button>))}
           </div>
         })}
-        {install&&m.nexus?.rows.filter(row=>!row.enforce).map((row,i)=>
-          <p key={i}>Confira no Nexus se precisa de <strong>{row.name}</strong>. {row.notes}</p>)}
-        {install&&m.nexus?.partial&&<p className="warn">A lista pode estar incompleta. Confira a página do mod.</p>}
-        {install&&m.notice==="offline"&&<p className="warn">{m.nexus?"Nexus indisponível. Usando a última consulta salva.":"Nexus indisponível. Apenas a análise local foi feita."}</p>}
-        {install&&scan&&<NexusPanel saving={setAssociating} notify={notify} key={scan.id} mod={m} scanId={scan.id} disabled={!!busy||!!reading||associating} apply={next=>{
-          change(selection.filter(n=>next.mods.some(d=>d.name===n&&d.sha===mods.find(x=>x.name===n)?.sha)))
-          setScan(next);setTime(new Date().toLocaleTimeString("pt-BR"))
-        }}/>}
         <ModFiles files={m.files} conflicts={conflicts}/>
-        <p>SHA-256 do ZIP</p><code>{m.sha}</code>
         </ScrollArea>
           </DialogPopup>
         </Dialog>
@@ -317,7 +314,10 @@ function App(){
             <Button variant="outline" aria-label={k==="folder"?"Escolher pasta dos mods":"Escolher pasta do jogo"} disabled={!!busy||!!reading||associating} onClick={()=>browse(k)}><FolderOpen/>Escolher pasta</Button>
           </div>)}
           <div className="row verify"><span>{reading?'Leitura em andamento':scan?'Última leitura às '+time:'Aguardando leitura'}</span>
-          {(paths.folder||paths.game)&&<Button variant="ghost" disabled={!!busy||!!reading||associating} onClick={forget}>Esquecer pastas</Button>}<Button variant="ghost" disabled={!paths.folder||!!busy||!!reading||associating} onClick={()=>run('Lendo ZIPs e consultando o Nexus…',()=>read(paths))}><RefreshCw/>{scan?'Verificar novamente':'Ler ZIPs'}</Button></div>
+          <div className="folder-actions">
+            {(paths.folder||paths.game)&&<Button variant="ghost" disabled={!!busy||!!reading||associating} onClick={forget}>Esquecer pastas</Button>}
+            <Button variant="ghost" disabled={!paths.folder||!!busy||!!reading||associating} onClick={()=>run('Lendo ZIPs e consultando o Nexus…',()=>read(paths))}><RefreshCw/>{scan?'Verificar novamente':'Ler ZIPs'}</Button>
+          </div></div>
         </Card>
         <div aria-live="polite">{reading?<ReadingProgress reading={reading}/>:busy?<p>{busy}</p>:status&&<div className="alert"><TriangleAlert/>{status}</div>}
         {install&&!!plan?.changes?.length&&<Card className="reading">

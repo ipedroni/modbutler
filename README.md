@@ -9,7 +9,7 @@ Comece pela [constituição](CONSTITUTION.md). A interface abre no navegador e c
 Dê dois cliques em **modbutler.cmd**. O navegador abre automaticamente. O terminal fecha automaticamente. Clique em **Encerrar** no cabeçalho para desligar o servidor. Se você fechar a aba, o servidor encerra após dez minutos sem sinal da interface. Para reconstruir após alterações, use `pwsh -File ./harness/iniciar.ps1 -Build`. A primeira compilação instala dependências do npm se necessário e importa a cópia local da coss ui pelo hash definido em harness/coss.py.
 
 1. Escolha a pasta dos ZIPs e a raiz do jogo fictício ou cole os caminhos e clique em **Ler ZIPs**.
-2. Selecione os mods. Abra **Arquivos** para consultar os caminhos e o SHA-256 do ZIP. Confira as dependências e os avisos.
+2. Selecione os mods. Abra os detalhes para consultar os arquivos por pasta. Confira as dependências e os avisos.
 3. Clique em **Gerar ZIP**. Se faltarem dependências, inclua os pacotes compatíveis ou escolha **Gerar ZIP mesmo assim**. Os mods podem não funcionar sem elas. Para resolver conflitos, abra **Ver conflito** e desmarque um dos mods indicados. O pacote é criado junto aos ZIPs de origem. Extraia manualmente apenas no jogo fictício e preserve arquivos existentes.
 4. Clique em **Verificar novamente** e consulte **Desinstalar** para conferir a presença dos arquivos. A retirada está desativada.
 
@@ -70,7 +70,7 @@ Para experimentar com suas próprias pastas de teste, use uma raiz fictícia com
 
 ### Dependências
 
-Para A.zip, coloque A.json ao lado dele. Este é um formato local experimental. Copie o SHA-256 exibido para o ZIP e transcreva os requisitos de uma fonte confiável. Use o nome exato do ZIP sem extensão como identificador. Neste exemplo, A exige B na versão 1.0. B.json precisa declarar essa versão. O valor "*" aceita qualquer versão.
+Para A.zip, coloque A.json ao lado dele. Este é um formato local experimental. Calcule o SHA-256 no PowerShell com `(Get-FileHash -Algorithm SHA256 -LiteralPath .\A.zip).Hash.ToLowerInvariant()` e transcreva os requisitos de uma fonte confiável. Use o nome exato do ZIP sem extensão como identificador. Neste exemplo, A exige B na versão 1.0. B.json precisa declarar essa versão. O valor "*" aceita qualquer versão.
 
 ```json
 {
@@ -115,7 +115,7 @@ O terminal sem interface não consulta o histórico e continua bloqueando arquiv
 
 ### Cartões dos mods
 
-Use a caixa de seleção ao lado do nome. Abra **Ver pendências** para escolher dependências disponíveis. **Detalhes** mostra o nome original do ZIP, os requisitos e os arquivos. Na aba Instalar, o painel Nexus permite informar ou corrigir a URL. Feche com **Esc** para voltar à grade.
+Use a caixa de seleção ao lado do nome. Abra **Ver pendências** para escolher dependências disponíveis. **Detalhes** mostra os requisitos e os arquivos. Na aba Instalar, o painel Nexus aparece primeiro e permite informar ou corrigir a URL. Feche com **Esc** para voltar à grade.
 
 ### Como acompanhar a leitura
 
