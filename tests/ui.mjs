@@ -1,0 +1,66 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import {spawn,execFileSync} from 'node:child_process'
+import {once} from 'node:events'
+import {resolve} from 'node:path'
+import {mkdtempSync, readdirSync, readFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+const root=mkdtempSync(resolve(tmpdir(),'mod-butler-'))
+const py=resolve('../../../assets/shared/python/3.13/python.exe')
+const run=code=>execFileSync(py,['-I','-B','-c',code,root])
+run(`import sys,zipfile,json,hashlib
+from pathlib import Path
+root=Path(sys.argv[1])
+exe=root/'Game/bin/x64/Cyberpunk2077.exe'
+exe.parent.mkdir(parents=True)
+exe.touch()
+folder=root/'Mods'
+folder.mkdir()
+for name,file in [('Hotkeys','r6/scripts/Hotkeys/keys.reds'),('Input Loader','r6/input/test.xml'),('Neon','archive/pc/mod/neon.archive.xl')]:
+ p=folder/(name+'.zip')
+ with zipfile.ZipFile(p,'w') as z:z.writestr('Cyberpunk 2077/'+file,b'test')
+ p.with_suffix('.json').write_text(json.dumps(dict(sha256=hashlib.sha256(p.read_bytes()).hexdigest(),requires={'Input Loader':'*'} if name=='Hotkeys' else {})))`)
+const server=spawn(py,['-I','-B','src/gui.py','--no-browser'],{stdio:['ignore','pipe','inherit']})
+let browser
+try{
+ const url=String((await once(server.stdout,'data'))[0]).trim()
+ browser=await chromium.launch({channel:'msedge',headless:true})
+ const page=await browser.newPage({viewport:{width:1200,height:900}})
+ page.setDefaultTimeout(6000)
+ page.on('pageerror',console.error)
+ await page.goto(url)
+ const version=readFileSync('CHANGELOG.md','utf8').match(/^## (v[0-9]{3}) /m)[1]
+ await page.locator('header b').waitFor()
+ assert.equal(await page.locator('header b').innerText(), 'Mod Butler '+version)
+ assert.equal(await page.title(), 'Mod Butler '+version+' · Cyberpunk 2077')
+ const button=name=>page.getByRole('button',{name,exact:true})
+ await page.locator('#folder').fill(resolve(root,'Mods'))
+ await page.locator('#game').fill(resolve(root,'Game'))
+ await button('Ler ZIPs').click()
+ await page.getByRole('checkbox',{name:'Hotkeys'}).click()
+ await page.getByText(/Hotkeys exige/).waitFor()
+ assert(await button('Gerar ZIP').isDisabled())
+ await button('Selecionar Input Loader').click()
+ await page.locator('footer strong').filter({hasText:'2 arquivo'}).waitFor()
+ await page.screenshot({path:'dist/selection.png'})
+ await button('Gerar ZIP').click()
+ await page.getByText(/ZIP pronto/).waitFor()
+ assert(readdirSync(resolve(root,'Mods')).some(n=>n.startsWith('mod-butler-')))
+ run(`import zipfile,sys
+from pathlib import Path
+root=Path(sys.argv[1])
+with zipfile.ZipFile(next((root/'Mods').glob('mod-butler-*.zip'))) as z:
+ assert len(z.namelist())==2
+ z.extractall(root/'Game')`)
+ await button('Verificar novamente').click()
+ await page.getByText(/Instalado/).first().waitFor()
+ await page.getByRole('tab',{name:'Desinstalar'}).click()
+ await page.getByText(/Somente consulta/).waitFor()
+ assert.equal(await page.locator('.mod').count(),2)
+ await page.getByRole('tab',{name:'Desinstalar',selected:true}).waitFor()
+ await page.screenshot({path:'dist/check.png',animations:'disabled'})
+ console.log('OK: seleção, bloqueio, ZIP, verificação e consulta')
+} finally {
+ await browser?.close()
+ server.kill()
+}

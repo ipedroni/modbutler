@@ -1,0 +1,8 @@
+{
+  "rules": [
+    {"id":"project-structure","file":"rules/project-structure.md","global":false,"project":true},
+    {"id":"shared-stack","file":"rules/shared-stack.md","global":false,"project":true},
+    {"id":"mod-safety","file":"rules/mod-safety.md","global":false,"project":true}
+  ],
+  "skills": []
+}

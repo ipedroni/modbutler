@@ -1,0 +1,23 @@
+# Histórico de versões do Mod Butler
+
+## v010 — 2026-12-29
+
+Primeira versão de desenvolvimento para Windows. Use apenas uma instalação fictícia e ZIPs de teste.
+
+### Biblioteca e instalação
+
+- Abra o aplicativo com dois cliques em **Abrir Mod Butler.cmd**. A interface em português usa a coss ui e funciona no navegador com um servidor local. O terminal também continua disponível.
+- Escolha as pastas dos ZIPs e do jogo. Busque por nome ou arquivo, selecione vários mods e consulte caminhos, versão declarada e SHA-256 do pacote.
+- Leia ZIPs mistos com arquivos de Archive, ArchiveXL, REDscript, TweakXL, Input Loader e Cyber Engine Tweaks nos [caminhos compatíveis](README.md#limites-desta-versão). Uma pasta externa única pode ser removida do caminho.
+- Confira dependências obrigatórias diretas e indiretas declaradas em manifestos JSON vinculados ao ZIP. Selecione dependências disponíveis na biblioteca. O aplicativo bloqueia a geração quando falta um requisito declarado ou a versão exigida.
+- Gere um ZIP consolidado para extração manual. Arquivos idênticos no mesmo caminho entram uma vez. Conteúdos divergentes bloqueiam a geração. O aplicativo preserva os ZIPs originais e não extrai arquivos no jogo.
+- Verifique novamente o disco para identificar instalações completas, parciais e arquivos alterados. A aba **Desinstalar** permite consultar os mods encontrados.
+
+### Proteções e validação
+
+- A leitura aplica limites de tamanho, expansão e quantidade de entradas. O núcleo rejeita caminhos inválidos, links e destinos fora dos formatos aceitos.
+- O projeto inclui regras locais de manutenção, verificação da estrutura, testes do núcleo e um teste da jornada no Edge com dados fictícios.
+
+### Limitações conhecidas
+
+Sem manifesto, a verificação de dependências fica incompleta e a geração continua disponível. Ainda faltam histórico persistente das instalações, retirada recuperável, inventário completo de arquivos oficiais e suporte a REDmod e DLLs.

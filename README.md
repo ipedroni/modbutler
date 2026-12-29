@@ -1,0 +1,77 @@
+# Mod Butler
+
+[Histórico de versões](CHANGELOG.md)
+
+Comece pela [constituição](CONSTITUTION.md). A interface abre no navegador e conversa apenas com o servidor local. Use dados fictícios nesta fase.
+
+## Abrir a interface
+
+Dê dois cliques em **Abrir Mod Butler.cmd**. O navegador abre automaticamente. Deixe a janela do Mod Butler aberta enquanto usa o aplicativo. Feche essa janela para encerrar. Para reconstruir após alterações, use `pwsh -File ./iniciar.ps1 -Build`. A primeira compilação instala dependências do npm se necessário e importa a cópia local da coss ui pelo hash definido em harness/coss.py.
+
+1. Escolha a pasta dos ZIPs e a raiz do jogo fictício ou cole os caminhos e clique em **Ler ZIPs**.
+2. Selecione os mods. Abra **Arquivos** para consultar os caminhos e o SHA-256 do ZIP. Confira as dependências e os avisos.
+3. Clique em **Gerar ZIP**. O pacote é criado junto aos ZIPs de origem. Extraia manualmente apenas no jogo fictício e preserve arquivos existentes.
+4. Clique em **Verificar novamente** e consulte **Desinstalar** para conferir a presença dos arquivos. A retirada está desativada.
+
+Para testar o fluxo após o build, rode `../../../assets/shared/nodejs/24/node.exe tests/ui.mjs` com o Microsoft Edge instalado.
+
+## Manutenção local
+
+Use PowerShell 7.2 ou superior na raiz. Edite maintenance/rules/<id>.md e cadastre o mesmo ID em maintenance/plan.json com global false e project true. Revise a prévia do primeiro comando antes de aplicar o segundo. O terceiro verifica a base.
+
+```powershell
+./maintenance/sync-rules.ps1 -Target project
+./maintenance/sync-rules.ps1 -Target project -Apply
+./harness/check.ps1
+```
+
+Não edite AGENTS.md diretamente. Consulte [decisões da stack](docs/stack.md) e [aceite](tests/README.md). O harness verifica a estrutura e as regras publicadas. A suíte do núcleo é executada separadamente.
+
+
+## Executar no PowerShell
+
+Na raiz do projeto, rode a suíte. Ela cria uma instalação temporária, gera ZIPs fictícios e executa o terminal.
+
+```powershell
+$python = Resolve-Path ../../../assets/shared/python/3.13/python.exe
+& $python -I -B tests/test_butler.py -v
+& $python -I -B src/butler.py --help
+```
+
+Para experimentar com suas próprias pastas de teste, use uma raiz fictícia com um arquivo vazio em bin/x64/Cyberpunk2077.exe e uma pasta separada de ZIPs. Substitua os caminhos abaixo. O primeiro comando lista o catálogo e os hashes. O segundo mostra a seleção. O último cria o ZIP sem extrair arquivos. A pasta de saída deve existir e aceitar links físicos.
+
+```powershell
+& $python -I -B src/butler.py .\Zips .\Jogo
+& $python -I -B src/butler.py .\Zips .\Jogo --mods A B
+& $python -I -B src/butler.py .\Zips .\Jogo --mods A B --saida .\mod-butler-01.zip
+```
+
+### Dependências
+
+Para A.zip, coloque A.json ao lado dele. Este é um formato local experimental. Copie o SHA-256 exibido para o ZIP e transcreva os requisitos de uma fonte confiável. Use o nome exato do ZIP sem extensão como identificador. Neste exemplo, A exige B na versão 1.0. B.json precisa declarar essa versão. O valor "*" aceita qualquer versão.
+
+```json
+{
+  "sha256": "substitua pelo hash do ZIP",
+  "version": "2.0",
+  "requires": {"B": "1.0"},
+  "optional": {"Extra": "*"}
+}
+```
+
+Use "requires": {} somente se confirmou que não há requisitos obrigatórios. Sem declaração, o terminal avisa que a verificação está incompleta e permite gerar o ZIP. Não há descoberta automática de requisitos nem autenticação do autor do manifesto. Mantenha o ZIP de uma dependência instalada no catálogo para que o programa possa conferir os arquivos.
+
+### Limites desta versão
+
+
+| Pasta no ZIP | Extensões aceitas |
+|---|---|
+| archive/pc/mod/ | .archive e .xl, inclusive .archive.xl |
+| r6/scripts/ e subpastas | .reds |
+| r6/tweaks/ e subpastas | .yaml, .yml e .tweak |
+| r6/input/ | .xml |
+| bin/x64/plugins/cyber_engine_tweaks/mods/Nome/ e subpastas | .lua e .json |
+
+Aceita pacotes mistos e remove uma pasta externa única quando os destinos internos correspondem aos formatos aceitos. Um arquivo incompatível impede a inclusão do pacote inteiro. Não execute scripts de origem desconhecida. O programa não executa os scripts nem confirma que o jogo os carregou. A validação de caminhos não detecta todas as variantes opcionais. Confira o conteúdo antes da extração.
+
+O limite é de 4.096 entradas, 2 GiB descompactados e expansão de até 200 vezes por arquivo. O prefixo mod-butler- é reservado para saídas. REDmod, DLLs, executáveis e configurações oficiais ficam fora da seleção. Não há inventário oficial completo, garantia contra alterações simultâneas, histórico ou desinstalação. Não use na instalação real.

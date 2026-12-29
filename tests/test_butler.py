@@ -1,0 +1,140 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from zipfile import ZipFile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+import butler as b
+
+
+class Packages(unittest.TestCase):
+    def setUp(self):
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.root = Path(root.name)
+        self.game = self.root / "Jogo"
+        exe = self.game / "bin/x64/Cyberpunk2077.exe"
+        exe.parent.mkdir(parents=True)
+        exe.write_bytes(b"fake")
+        self.folder = self.root / "Zips"
+        self.folder.mkdir()
+        self.out = self.root / "mod-butler-1.zip"
+
+    def add(self, name, deps=None, files=None):
+        path = self.folder / (name + ".zip")
+        with ZipFile(path, "w") as z:
+            for item, data in (files or {b.PREFIX + name + ".archive": name}).items():
+                z.writestr(item, data)
+        path.with_suffix(".json").write_text(json.dumps(dict(
+            version="1", sha256=b.file_hash(path), requires=deps or {})))
+        return path
+
+    def scan(self):
+        return b.catalog(self.folder, self.game)
+
+    def test_cli(self):
+        self.add("A")
+        self.add("B")
+        self.add("C")
+        args = [sys.executable, "-I", "-B", b.__file__, self.folder, self.game,
+                "--mods", "A", "B", "--saida", self.out]
+        subprocess.run(args, check=True, capture_output=True)
+        with ZipFile(self.out) as z:
+            self.assertEqual(len(z.namelist()), 2)
+            self.assertEqual(z.read(b.PREFIX + "A.archive"), b"A")
+            self.assertFalse((self.game / "archive").exists())
+            z.extractall(self.game)  # Apenas o pacote sintético criado neste teste.
+        self.assertTrue(self.scan()["A"]["installed"])
+        self.assertFalse(self.scan()["C"]["installed"])
+        self.assertNotEqual(subprocess.run(args, capture_output=True).returncode, 0)
+
+    def test_dependencies(self):
+        self.add("A", {"B": "*"})
+        self.add("B", {"C": "1"})
+        with self.assertRaisesRegex(ValueError, "exige C"):
+            b.plan(self.scan(), ["A", "B"])
+        self.add("C", {"A": "*"})
+        mods = self.scan()
+        self.assertEqual(len(b.plan(mods, ["A", "B", "C"])), 3)
+        with self.assertRaises(ValueError):
+            b.plan(mods, ["A", "B"])
+        dest = self.game / b.PREFIX / "C.archive"
+        dest.parent.mkdir(parents=True)
+        dest.write_bytes(b"C")
+        preview = self.scan()
+        self.assertEqual(len(b.plan(preview, ["A", "B"])), 2)
+        dest.write_bytes(b"D")
+        with self.assertRaisesRegex(ValueError, "exige C"):
+            b.generate(self.folder, self.game, ["A", "B"], self.out, preview)
+        self.assertFalse(self.out.exists())
+        self.add("B", {"C": "2"})
+        with self.assertRaisesRegex(ValueError, "exige C"):
+            b.plan(self.scan(), ["A", "B", "C"])
+
+    def test_conflicts(self):
+        self.add("A")
+        self.add("B", files={b.PREFIX + "a.archive": "A"})
+        self.assertEqual(len(b.plan(self.scan(), ["A", "B"])), 1)
+        self.add("B", files={b.PREFIX + "a.archive": "B"})
+        with self.assertRaisesRegex(ValueError, "Conflito"):
+            b.plan(self.scan(), ["A", "B"])
+        dest = self.game / b.PREFIX / "A.archive"
+        dest.parent.mkdir(parents=True)
+        dest.write_bytes(b"B")
+        with self.assertRaisesRegex(ValueError, "diferente"):
+            b.plan(self.scan(), ["A"])
+
+    def test_manifest(self):
+        path = self.add("A")
+        meta = path.with_suffix(".json")
+        meta.unlink()
+        mods = self.scan()
+        self.assertFalse(mods["A"]["known"])
+        self.assertEqual(len(b.plan(mods, ["A"])), 1)
+        meta.write_text(json.dumps(dict(sha256=b.file_hash(path), requires={},
+                                        optional={"Extra": "*"})))
+        self.assertEqual(len(b.plan(self.scan(), ["A"])), 1)
+        with self.assertRaisesRegex(ValueError, "alterado"):
+            b.generate(self.folder, self.game, ["A"], self.out, mods)
+        meta.write_text('{"sha256":"invalido"}')
+        self.assertEqual(self.scan(), {})
+
+    def test_mixed_layout(self):
+        names = ["archive/pc/mod/neon.archive.xl", "r6/input/atalhos.xml",
+                 "r6/scripts/Opções/ação.reds", "r6/tweaks/demo/test.yaml",
+                 "r6/tweaks/a.yml", "r6/tweaks/b.tweak",
+                 "bin/x64/plugins/cyber_engine_tweaks/mods/Demo/init.lua",
+                 "bin/x64/plugins/cyber_engine_tweaks/mods/Demo/data/config.json"]
+        self.add("Mixed", files={"Cyberpunk 2077/" + n: n for n in names})
+        b.generate(self.folder, self.game, ["Mixed"], self.out, self.scan())
+        with ZipFile(self.out) as z:
+            self.assertEqual(z.namelist(), names)
+            for name in names:
+                self.assertEqual(z.read(name).decode(), name)
+        self.assertFalse((self.game / "r6").exists())
+
+    def test_ambiguous_and_unsafe(self):
+        for i, path in enumerate(["r6/config/input.xml", "r6/scripts/../bad.reds",
+                                  "r6/scripts/CON/a.reds", "bin/x64/plugins/mod.dll",
+                                  "r6/scripts/demo./test.reds", "r6/scripts/EXAMPLE.reds",
+                                  "option2/r6/input/test.xml", "r6/scripts/test.txt"]):
+            self.add(str(i), files={"r6/scripts/example.reds": "a", path: "b"})
+        self.add("Optional", files={"optional/r6/input/test.xml": "a"})
+        self.assertFalse(self.scan())
+
+    def test_invalid(self):
+        for i, name in enumerate(["../x", "bin/x64/Cyberpunk2077.exe",
+                                  b.PREFIX + "con.archive", b.PREFIX + "a:b.archive"]):
+            self.add(str(i), files={name: "x"})
+        (self.folder / "bad.zip").write_bytes(b"invalid")
+        self.add("ok")
+        self.assertEqual(list(self.scan()), ["ok"])
+        with self.assertRaisesRegex(ValueError, "fora do jogo"):
+            b.generate(self.folder, self.game, ["ok"], self.game / self.out.name, self.scan())
+
+
+if __name__ == "__main__":
+    unittest.main()
