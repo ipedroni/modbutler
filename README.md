@@ -104,6 +104,23 @@ Mantenha os ZIPs das ferramentas junto aos mods. A biblioteca identifica os conj
 
 O manifesto também aceita CET, Cyber Engine Tweaks, RED4ext e redscript como identificadores. Uma versão exata precisa constar no manifesto vinculado ao ZIP da ferramenta. As regras estruturais se somam aos requisitos declarados. Outras dependências podem exigir um manifesto. O aplicativo aceita apenas caminhos auxiliares previstos e bloqueia o pacote inteiro se houver entradas incompatíveis. Verifique a procedência dos binários antes de qualquer extração.
 
+### Como acompanhar a leitura
+
+A primeira barra conta os ZIPs examinados, inclusive os rejeitados. A segunda conta os mods aceitos e mostra a origem da verificação. O percentual de cada etapa mede itens concluídos. Um arquivo grande pode demorar mais que os demais. A segunda etapa também inclui a análise local de mods sem ID do Nexus.
+
+### Arquivos auxiliares
+
+O leitor identifica as pastas de mods pelo conteúdo do mesmo ZIP, antes de conferir os complementos. A ordem das entradas não importa. Dentro de uma pasta identificada, aceita documentos, licenças, configurações, traduções, presets, imagens e fontes nos formatos definidos em DATA_TYPES e LICENSE em src/butler.py. Uma pasta não autoriza complementos em outra.
+
+| Pasta de um mod | Evidência esperada |
+|---|---|
+| Pasta individual em cyber_engine_tweaks/mods | init.lua na raiz do mod |
+| Pasta individual em r6/scripts | Script .reds |
+| Pasta individual em r6/tweaks | Arquivo .yaml, .yml ou .tweak |
+| Pasta individual em red4ext/plugins | Plugin nativo já suportado |
+
+Novas DLLs, executáveis, formatos desconhecidos e destinos fora das áreas previstas continuam sujeitos a revisão. A conferência não autentica os arquivos nem substitui uma análise de segurança.
+
 ### Limites desta versão
 
 
@@ -114,7 +131,7 @@ O manifesto também aceita CET, Cyber Engine Tweaks, RED4ext e redscript como id
 | r6/tweaks/ e subpastas | .yaml, .yml e .tweak |
 | r6/input/ | .xml |
 | r6/config/redsUserHints/ | .toml |
-| bin/x64/plugins/cyber_engine_tweaks/mods/AppearanceChangeUnlocker/character-presets/ e subpastas | .acu.preset |
+| bin/x64/plugins/cyber_engine_tweaks/mods/Nome/character-presets/ e subpastas | .acu.preset |
 | red4ext/plugins/Nome/ | DLL de mesmo nome e arquivos auxiliares previstos para ArchiveXL, Codeware, TweakXL, CyberwareEx e InputLoader |
 | bin/x64/plugins/cyber_engine_tweaks/mods/Nome/ e subpastas | .lua e .json |
 

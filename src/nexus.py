@@ -171,7 +171,7 @@ class Associations:
             db.execute("INSERT OR REPLACE INTO associations VALUES(?,?,?)",
                        (sha, json.dumps(info), int(time.time())))
 
-    def resolve(self, mods):
+    def resolve(self, mods, progress=None):
         current, notices, cache = {}, {}, {}
         with closing(self.connect()) as db:
             for sha in {m["sha"] for m in mods.values()}:
@@ -180,14 +180,18 @@ class Associations:
                     cache[sha] = (json.loads(row[0]), row[1])
         results = {}
         unavailable = False
-        for name, mod in mods.items():
+        for index, (name, mod) in enumerate(mods.items()):
             sha = mod["sha"]
+            if progress:
+                progress("check", index, len(mods), name)
             if sha in current:
                 continue
             previous, stamp = cache.get(sha, (None, 0))
             if previous:
                 current[sha] = previous
                 if 0 <= time.time() - stamp < TTL:
+                    if progress:
+                        progress("cache", index, len(mods), name)
                     continue
             url = previous["url"] if previous else guess(name, mod)
             if not url:
@@ -198,6 +202,8 @@ class Associations:
                     notices[sha] = "offline"
                     continue
                 try:
+                    if progress:
+                        progress("nexus", index, len(mods), name)
                     results[url] = lookup(url)
                 except NotFound:
                     results[url] = None
@@ -212,4 +218,6 @@ class Associations:
             self.save(sha, info)
             current[sha] = info
             notices.pop(sha, None)
+        if progress:
+            progress("check", len(mods), len(mods), "")
         return current, notices

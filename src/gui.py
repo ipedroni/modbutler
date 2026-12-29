@@ -38,7 +38,7 @@ class Session:
         self.store = nexus.Associations(database or Path(os.environ["LOCALAPPDATA"]) / "Mod Butler" / "nexus.sqlite3")
         self.id = None
 
-    def call(self, action, data):
+    def call(self, action, data, progress=None):
         if action in ("folders", "forget"):
             database = b.local(self.store.path, missing=True)
             if action == "forget":
@@ -76,9 +76,9 @@ class Session:
                     b.independent(database, root)
                     game = root
             issues = []
-            mods = b.catalog(folder, game, rejected=issues)
+            mods = b.catalog(folder, game, rejected=issues, progress=progress)
             try:
-                self.confirmed, notices = self.store.resolve(mods)
+                self.confirmed, notices = self.store.resolve(mods, progress)
                 if not warning:
                     self.store.save_folders(folder, game)
             except (OSError, sqlite3.Error, json.JSONDecodeError) as exc:
@@ -108,7 +108,7 @@ class Session:
             b.require(b.file_hash(b.local(mod["path"])) == mod["sha"],
                       "O ZIP mudou. Verifique as pastas novamente.")
             self.store.save(mod["sha"], info)
-            return self.call("scan", self.paths)
+            return self.call("scan", self.paths, progress)
         selection = data["selection"]
         warnings = []
         entries = b.plan(self.mods, selection, warnings.append)
@@ -150,6 +150,35 @@ class Handler(BaseHTTPRequestHandler):
                                     "text/css" if asset.suffix == ".css" else "text/javascript")
         self.send_error(404)
 
+    def stream_scan(self, data):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Connection", "close")
+        self.end_headers()
+
+        def emit(record):
+            self.wfile.write((json.dumps(record) + "\n").encode())
+            self.wfile.flush()
+
+        def progress(stage, done, total, name):
+            emit({"progress": dict(stage=stage, done=done, total=total, name=name)})
+
+        try:
+            try:
+                result = self.server.session.call(self.path[1:], data, progress)
+            except ConnectionError:
+                return
+            except Exception as exc:
+                emit({"error": str(exc)})
+                return
+            emit({"result": result})
+        except ConnectionError:
+            pass
+        finally:
+            self.server.last = time.monotonic()
+
     def do_POST(self):
         if (self.headers.get("Host") != self.server.host or
                 self.headers.get("Origin") != "http://" + self.server.host or
@@ -159,6 +188,8 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers["Content-Length"])
             b.require(0 < length <= 128000, "Pedido inválido.")
             data = json.loads(self.rfile.read(length))
+            if self.path in ("/scan", "/associate") and self.headers.get("Accept") == "application/x-ndjson":
+                return self.stream_scan(data)
             if self.path in ("/close", "/ping"):
                 self.server.closing = self.path == "/close"
                 result = {}

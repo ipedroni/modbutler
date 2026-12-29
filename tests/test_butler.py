@@ -127,6 +127,36 @@ class Packages(unittest.TestCase):
         self.assertIn("a.ini", reason)
         self.assertIn("b.ini", reason)
 
+    def test_generic_assets_and_progress(self):
+        base = "bin/x64/plugins/cyber_engine_tweaks/mods/Unseen/"
+        payload = {base + sub: sub for sub in (
+            "assets/icon.png", "config/theme.toml", "strings/pt-BR.csv",
+            "presets/new.preset", "NOTICE", "init.lua")}
+        payload.update({"r6/scripts/NewName/lang/data.json": "{}",
+                        "r6/scripts/NewName/core.reds": "fixture"})
+        self.add("New", files=payload)
+        self.framework("CET")
+        self.framework("redscript")
+        events = []
+        mods = b.catalog(self.folder, self.game, progress=lambda *args: events.append(args))
+        self.assertEqual([e[1] for e in events], [0, 1, 2, 3])
+        self.assertTrue(all(e[0] == "zip" and e[2] == 3 for e in events))
+        b.generate(self.folder, self.game, list(mods), self.out, mods)
+        with ZipFile(self.out) as archive:
+            for key, value in payload.items():
+                self.assertEqual(archive.read(key).decode(), value)
+
+    def test_auxiliary_boundaries(self):
+        for index, (name, content) in enumerate([
+            ("other/config.ini", "text"), ("new/plugin.dll", "code"),
+            ("new/setup.cmd", "code"), ("new/file.exe.txt", "code"),
+            ("new/demo.png", "MZfake"), ("new/file.dat", "unknown"),
+            ("new/main.reds/notes.md", "invalid tree"),
+        ]):
+            self.add(str(index), files={"r6/scripts/new/main.reds": "source",
+                                       "r6/scripts/" + name: content})
+        self.assertFalse(self.scan())
+
     def test_cli(self):
         self.add("A")
         self.add("B")

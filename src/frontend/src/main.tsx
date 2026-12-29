@@ -3,6 +3,8 @@ import {createRoot} from 'react-dom/client'
 import {Button} from '@coss/ui/components/button'
 import {Card} from '@coss/ui/components/card'
 import {Input} from '@coss/ui/components/input'
+import {Spinner} from '@coss/ui/components/spinner'
+import {Progress,ProgressLabel,ProgressTrack,ProgressIndicator} from '@coss/ui/components/progress'
 import {Checkbox} from '@coss/ui/components/checkbox'
 import {Tabs,TabsList,TabsTab,TabsPanel} from '@coss/ui/components/tabs'
 import {Box,FolderOpen,Gamepad2,RefreshCw,Search,PackageOpen,FileArchive,Layers3,ShieldCheck,TriangleAlert} from 'lucide-react'
@@ -16,14 +18,50 @@ type Mod = {name:string;notice:"missing"|"offline"|null;nexus:Nexus|null;remote:
 type Paths = {folder:string;game:string}
 type Scan = {id:string;paths:Paths;gameReady:boolean;warning:string;mods:Mod[];issues:{name:string;reason:string}[]}
 type Plan = {count:number;warnings:string[];error?:string}
-async function request<T>(action:string,data:object):Promise<T>{
-  const res=await fetch('/'+action,{method:'POST',headers:{'X-Butler':document.querySelector<HTMLMetaElement>('meta[name=butler]')!.content,'Content-Type':'application/json'},body:JSON.stringify(data)})
+type Reading={stage:'zip'|'check'|'nexus'|'cache';done:number;total:number;name:string}
+type Notify=(reading:Reading)=>void
+
+function ReadingProgress({reading}:{reading:Reading}){
+  const {stage,done,total,name}=reading
+  const zip=stage==='zip'
+  const label=zip?'Lendo ZIPs':'Verificando requisitos'
+  const source={zip:'Arquivo',check:'Análise local',nexus:'Consulta ao Nexus',cache:'Dados salvos'}
+  return <Card className="reading">
+    <Progress key={zip?"zip":"check"} value={total?done:null} max={total||1}>
+      <div className="bar">
+        <ProgressLabel className="row"><Spinner aria-hidden="true"/>{zip?'1':'2'} de 2 · {label}</ProgressLabel>
+        <span>{done} de {total}{total?' · '+Math.floor(100*done/total)+'%':''}</span>
+      </div>
+      <ProgressTrack><ProgressIndicator className="duration-150 motion-reduce:transition-none"/></ProgressTrack>
+    </Progress>
+    <p>{name?source[stage]+' · '+name:'Etapa concluída'}</p>
+  </Card>
+}
+
+async function request<T>(action:string,data:object,notify?:Notify):Promise<T>{
+  const res=await fetch('/'+action,{method:'POST',headers:{Accept:notify?'application/x-ndjson':'application/json','X-Butler':document.querySelector<HTMLMetaElement>('meta[name=butler]')!.content,'Content-Type':'application/json'},body:JSON.stringify(data)})
   if(!res.ok) throw Error('Reabra o Mod Butler e tente novamente.')
+  if(notify&&res.body&&res.headers.get('content-type')?.includes('ndjson')){
+    const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
+    let pending=''
+    while(true){
+      const {value,done}=await reader.read()
+      if(done)throw Error('Leitura interrompida. Verifique as pastas novamente.')
+      const lines=(pending+value).split('\n')
+      pending=lines.pop()!
+      for(const line of lines){
+        const event=JSON.parse(line)
+        if(event.error)throw Error(event.error)
+        if(event.progress)notify(event.progress)
+        if(event.result)return event.result
+      }
+    }
+  }
   const result=await res.json()
   if(result.error) throw Error(result.error)
   return result
 }
-function NexusPanel({mod,scanId,disabled,apply}:{mod:Mod;scanId:string;disabled:boolean;apply:(s:Scan)=>void}){
+function NexusPanel({mod,scanId,disabled,apply,notify}:{notify:(reading?:Reading)=>void;mod:Mod;scanId:string;disabled:boolean;apply:(s:Scan)=>void}){
   const info=mod.nexus
   const missing=mod.notice==='missing'
   const offline=mod.notice==='offline'
@@ -34,9 +72,9 @@ function NexusPanel({mod,scanId,disabled,apply}:{mod:Mod;scanId:string;disabled:
   async function save(){
     wait(true);setMessage('')
     try{
-      apply(await request<Scan>('associate',{id:scanId,name:mod.name,url}))
+      apply(await request<Scan>('associate',{id:scanId,name:mod.name,url},notify))
     }catch(e){setMessage((e as Error).message)}
-    finally{wait(false)}
+    finally{wait(false);notify()}
   }
   return <details className="nexus" open={missing}>
     <summary>{missing?'Mod não identificado · Informar URL':info?'Nexus · '+info.name:'Nexus indisponível'}</summary>
@@ -61,6 +99,7 @@ function NexusPanel({mod,scanId,disabled,apply}:{mod:Mod;scanId:string;disabled:
 function App(){
   const [paths,setPaths]=useState({folder:'',game:''})
   const [scan,setScan]=useState<Scan>()
+  const [reading,notify]=useState<Reading>()
   const [time,setTime]=useState('')
   const [selection,select]=useState<string[]>([])
   const [plan,setPlan]=useState<Plan>()
@@ -82,11 +121,11 @@ function App(){
   }
   async function run(message:string,task:()=>Promise<void>){
     setBusy(message);setError('');setOutput('')
-    try{await task()}catch(e){setError((e as Error).message)}finally{setBusy('')}
+    try{await task()}catch(e){setError((e as Error).message)}finally{notify(undefined);setBusy('')}
   }
   async function read(next:typeof paths){
     setScan(undefined);change([])
-    const result=await request<Scan>('scan',next)
+    const result=await request<Scan>('scan',next,notify)
     setPaths(result.paths);setScan(result);setTime(new Date().toLocaleTimeString('pt-BR'))
   }
   useEffect(()=>{
@@ -134,9 +173,9 @@ function App(){
     return ()=>clearInterval(timer)
   },[closed])
   if(closed)return <main className="wrap"><h1>Mod Butler encerrado</h1><p>Você pode fechar esta aba.</p></main>
-  const editable=!!(install&&!busy)
+  const editable=!!(install&&!busy&&!reading)
   const status=busy||error||scan?.warning||(install&&plan?.error)||''
-  const panel=<>
+  const panel=busy&&!scan?null:<>
     <div className="bar">
       <h2>{install?'Mods disponíveis':'Mods encontrados'} <small>{visible.length}</small></h2>
       <label className="search"><Search/><Input aria-label="Buscar mods" placeholder="Buscar mod ou arquivo" value={query} onChange={e=>search(e.target.value)}/></label>
@@ -151,7 +190,7 @@ function App(){
       <div className="mark"><PackageOpen size={34}/></div>
       <h3>{busy||(!scan?'Sua biblioteca de mods':query?'Nenhum resultado':install?'Nenhum ZIP compatível':'Nenhum arquivo encontrado')}</h3>
       <p>{query?'Tente outro nome ou caminho.':!install?'Confira a pasta do jogo e verifique novamente.':!scan?'Escolha a pasta dos ZIPs para ver os mods e conferir as dependências.':'Confira os formatos dos pacotes ou escolha outra pasta.'}</p>
-      {!query&&install&&<Button variant="outline" disabled={!!busy} onClick={()=>browse('folder')}><FolderOpen/>Escolher pasta dos ZIPs</Button>}
+      {!query&&install&&<Button variant="outline" disabled={!!busy||!!reading} onClick={()=>browse('folder')}><FolderOpen/>Escolher pasta dos ZIPs</Button>}
     </Card>:<section className="gridmods">{visible.map(m=>{
       const selected=selection.includes(m.name)
       return <Card key={m.name} className={'mod '+(selected&&install?'selected':'')}>
@@ -174,7 +213,7 @@ function App(){
           </div>
         })}
         {install&&m.notice==="offline"&&<p className="warn">{m.nexus?"Nexus indisponível. Usando a última consulta salva.":"Nexus indisponível. Apenas a análise local foi feita."}</p>}
-        {install&&scan&&<NexusPanel key={scan.id} mod={m} scanId={scan.id} disabled={!!busy} apply={next=>{
+        {install&&scan&&<NexusPanel notify={notify} key={scan.id} mod={m} scanId={scan.id} disabled={!!busy||!!reading} apply={next=>{
           change(selection.filter(n=>next.mods.some(d=>d.name===n&&d.sha===mods.find(x=>x.name===n)?.sha)))
           setScan(next);setTime(new Date().toLocaleTimeString("pt-BR"))
         }}/>}
@@ -182,7 +221,7 @@ function App(){
       </Card>
     })}</section>}
   </>
-  return <><header><div className="wrap row"><span className="logo"><Layers3/></span><b>Mod Butler <small>{__APP_VERSION__}</small></b><span className="game">Cyberpunk 2077</span><span className="local"><ShieldCheck/>Servidor local</span><Button variant="outline" disabled={!!busy} onClick={()=>run("Encerrando…",async()=>{await request("close",{});setClosed(true)})}>Encerrar</Button></div></header>
+  return <><header><div className="wrap row"><span className="logo"><Layers3/></span><b>Mod Butler <small>{__APP_VERSION__}</small></b><span className="game">Cyberpunk 2077</span><span className="local"><ShieldCheck/>Servidor local</span><Button variant="outline" disabled={!!busy||!!reading} onClick={()=>run("Encerrando…",async()=>{await request("close",{});setClosed(true)})}>Encerrar</Button></div></header>
     <main className="wrap">
       <Tabs value={tab} onValueChange={v=>{setTab(String(v));search('')}}>
         <div className="bar"><h1>Biblioteca de mods</h1><TabsList aria-label="Operação"><TabsTab value="install">Instalar</TabsTab><TabsTab value="remove">Desinstalar</TabsTab></TabsList></div>
@@ -190,20 +229,20 @@ function App(){
           <p>O aplicativo lembra as pastas neste computador e as lê ao abrir. A consulta ao Nexus usa apenas IDs públicos.</p>
           {(['folder','game'] as const).map(k=><div key={k} className="path">
             <label htmlFor={k}>{k==='folder'?<FileArchive/>:<Gamepad2/>}{k==='folder'?'ZIPs dos mods':'Cyberpunk 2077'}</label>
-            <Input id={k} disabled={!!busy} placeholder="Cole o caminho da pasta" value={paths[k]} onChange={e=>edit({...paths,[k]:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'&&paths.folder)run('Lendo ZIPs e consultando o Nexus…',()=>read(paths))}}/>
-            <Button variant="outline" aria-label={k==="folder"?"Escolher pasta dos mods":"Escolher pasta do jogo"} disabled={!!busy} onClick={()=>browse(k)}><FolderOpen/>Escolher pasta</Button>
+            <Input id={k} disabled={!!busy||!!reading} placeholder="Cole o caminho da pasta" value={paths[k]} onChange={e=>edit({...paths,[k]:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'&&paths.folder)run('Lendo ZIPs e consultando o Nexus…',()=>read(paths))}}/>
+            <Button variant="outline" aria-label={k==="folder"?"Escolher pasta dos mods":"Escolher pasta do jogo"} disabled={!!busy||!!reading} onClick={()=>browse(k)}><FolderOpen/>Escolher pasta</Button>
           </div>)}
-          <div className="row verify"><span>{scan?'Última leitura às '+time:'Aguardando leitura'}</span>
-          {(paths.folder||paths.game)&&<Button variant="ghost" disabled={!!busy} onClick={forget}>Esquecer pastas</Button>}<Button variant="ghost" disabled={!paths.folder||!!busy} onClick={()=>run('Lendo ZIPs e consultando o Nexus…',()=>read(paths))}><RefreshCw/>{scan?'Verificar novamente':'Ler ZIPs'}</Button></div>
+          <div className="row verify"><span>{reading?'Leitura em andamento':scan?'Última leitura às '+time:'Aguardando leitura'}</span>
+          {(paths.folder||paths.game)&&<Button variant="ghost" disabled={!!busy||!!reading} onClick={forget}>Esquecer pastas</Button>}<Button variant="ghost" disabled={!paths.folder||!!busy||!!reading} onClick={()=>run('Lendo ZIPs e consultando o Nexus…',()=>read(paths))}><RefreshCw/>{scan?'Verificar novamente':'Ler ZIPs'}</Button></div>
         </Card>
-        <div aria-live="polite">{status&&<div className="alert"><TriangleAlert/>{status}</div>}
+        <div aria-live="polite">{reading?<ReadingProgress reading={reading}/>:busy?<p>{busy}</p>:status&&<div className="alert"><TriangleAlert/>{status}</div>}
         {install&&output&&<div className="success">ZIP pronto em {output}. Extraia manualmente, pule os arquivos existentes e clique em Verificar novamente.</div>}</div>
         <TabsPanel value="install">{panel}</TabsPanel><TabsPanel value="remove">{panel}</TabsPanel>
       </Tabs>
     </main>
     <footer><div className="wrap bar">{install?<><div aria-live="polite"><strong>{selection.length} {selection.length===1?'mod selecionado':'mods selecionados'}{hidden?' · '+hidden+' fora do filtro':''}{plan?.count?' · '+plan.count+(plan.count===1?' arquivo':' arquivos'):''}</strong>
-      <p>{!scan?.gameReady?'Escolha a pasta do jogo para gerar o ZIP.':plan?.warnings.some(w=>w.includes("sem declaração"))?'Verificação incompleta. Confira os requisitos não informados.':'O ZIP será salvo junto aos mods. A extração é manual.'}</p></div>
-      <div className="row">{!!selection.length&&<Button disabled={!!busy} variant="ghost" onClick={()=>change([])}>Limpar seleção</Button>}<Button disabled={!!busy||!scan?.gameReady||!plan?.count} onClick={generate}><FileArchive/>Gerar ZIP</Button></div></>:<strong>Somente consulta · Nenhum arquivo será removido</strong>}</div></footer>
+      <p>{reading||busy?"Aguarde a conclusão da operação.":!scan?.gameReady?'Escolha a pasta do jogo para gerar o ZIP.':plan?.warnings.some(w=>w.includes("sem declaração"))?'Verificação incompleta. Confira os requisitos não informados.':'O ZIP será salvo junto aos mods. A extração é manual.'}</p></div>
+      <div className="row">{!!selection.length&&<Button disabled={!!busy||!!reading} variant="ghost" onClick={()=>change([])}>Limpar seleção</Button>}<Button disabled={!!busy||!!reading||!scan?.gameReady||!plan?.count} onClick={generate}><FileArchive/>Gerar ZIP</Button></div></>:<strong>Somente consulta · Nenhum arquivo será removido</strong>}</div></footer>
   </>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

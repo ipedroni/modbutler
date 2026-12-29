@@ -48,3 +48,6 @@ footer{position:fixed;bottom:0;left:0;right:0;border-top:1px solid var(--border)
 .nexus summary{margin-top:0}
 .nexus a{display:block;color:var(--primary);text-decoration:underline}
 @media(max-width:560px){header .local{display:none}header button{margin-left:auto}}
+.reading{padding:16px 20px;gap:8px;margin-bottom:16px;font-variant-numeric:tabular-nums}
+.reading p{overflow-wrap:anywhere}
+.reading [data-slot=progress-indicator]{height:100%}

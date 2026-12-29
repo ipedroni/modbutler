@@ -1,5 +1,11 @@
 # Histórico de versões do Mod Butler
 
+## v060 — 2026-12-29
+
+- O leitor reconhece arquivos auxiliares de novos mods pela estrutura do próprio ZIP. As regras para código nativo, caminhos protegidos e conflitos continuam restritas.
+- A leitura mostra o arquivo em análise e o progresso de cada etapa. Na conferência de requisitos, indica quando consulta o Nexus ou usa dados salvos.
+- A validação bloqueia colisões entre arquivo e pasta, complementos sem entrada principal e arquivos auxiliares com cabeçalho MZ.
+
 ## v051 — 2026-12-29
 
 - Corrigimos a rejeição de licenças em pastas de scripts e plugins, arquivos TOML vazios em redsUserHints, acu_rs.dll no ACU e scc_lib.dll no pacote redscript.

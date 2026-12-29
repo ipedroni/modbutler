@@ -27,8 +27,14 @@ for name,file in [('Hotkeys','r6/scripts/Hotkeys/keys.reds'),('Input Loader','r6
  p.with_suffix('.json').write_text(json.dumps(dict(sha256=hashlib.sha256(p.read_bytes()).hexdigest(),requires={'Input Loader':'*'} if name=='Hotkeys' else {})))`)
 const fixtureServer=`import runpy,sys
 sys.path.insert(0,'src')
-import nexus
+import nexus,butler,time
+original_hash=butler.file_hash
+def slow_hash(path):
+ if path.name=="Hotkeys.zip": time.sleep(0.65)
+ return original_hash(path)
+butler.file_hash=slow_hash
 def fixture(number):
+ time.sleep(0.75)
  return {'data':{'mod':{'modId':number,'name':{'1511':'redscript','111':'Hotkeys'}[number],
  'legacyModRequirementsEnabled':True,'modRequirements':{'nexusRequirements':{'nodes':[],'totalCount':0},'dlcRequirements':[]}}}}
 nexus.fetch=fixture
@@ -50,6 +56,15 @@ try{
  await page.locator('#folder').fill(resolve(root,'Mods'))
  await page.locator('#game').fill(resolve(root,'Game'))
  await button('Ler ZIPs').click()
+ const progress=page.getByRole('progressbar')
+ await page.getByText('1 de 2 · Lendo ZIPs').waitFor()
+ assert.equal(await progress.getAttribute('aria-valuemax'),'5')
+ await page.getByText('2 de 2 · Verificando requisitos').waitFor()
+ await page.getByText(/Consulta ao Nexus · Compiler/).waitFor()
+ await page.getByText('Leitura em andamento').waitFor()
+ assert.equal(await page.getByText('Aguardando leitura').count(),0)
+ await page.screenshot({path:'tests/results/progress.png'})
+ await progress.waitFor({state:'detached'})
  await page.getByText(/Fora da seleção/).click()
  await page.getByText(/winmm.dll/).waitFor()
  await page.getByText(/Fora da seleção/).click()

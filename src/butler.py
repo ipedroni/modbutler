@@ -44,9 +44,12 @@ def independent(path, root):
             f"Escolha um local fora do jogo: {path}")
 
 
-def digest(stream, size, target=None):
+def digest(stream, size, target=None, *, data_only=False):
     sha = hashlib.sha256()
     while chunk := stream.read(1024 * 512):
+        if data_only:
+            require(not chunk.startswith(b"MZ"), "Um arquivo de dados tem cabeçalho de executável do Windows.")
+            data_only = False
         size -= len(chunk)
         require(size >= 0, "Tamanho excedido")
         sha.update(chunk)
@@ -61,22 +64,73 @@ def file_hash(path):
         return digest(stream, os.fstat(stream.fileno()).st_size)
 
 
-LICENSE = r"(?:license|third_party_licenses)(?:\.md|\.txt)?"
 HINT = r"r6/config/redsuserhints/[^/]+\.toml"
-FORMATS = (
-    HINT,
-    r"red4ext/plugins/acu/acu_rs\.dll",
-    rf"r6/scripts/(?:[^/]+/)+{LICENSE}",
-    rf"red4ext/plugins/(?:archivexl|codeware|tweakxl|cyberwareex|inputloader|acu)/{LICENSE}",
-    r"bin/x64/plugins/cyber_engine_tweaks/mods/appearancechangeunlocker/character-presets/(?:[^/]+/)*[^/]+\.acu\.preset",
-    r"red4ext/plugins/(?P<plugin>archivexl|codeware|tweakxl|cyberwareex|inputloader)/(?P=plugin)\.dll",
-    r"red4ext/plugins/(?:archivexl|codeware|tweakxl|cyberwareex|inputloader)/(?:readme\.md|[^/]+\.(?:toml|yaml|yml|json|reds|pdb))",
+CET_MODS = "bin/x64/plugins/cyber_engine_tweaks/mods/"
+NATIVE_PLUGIN = r"red4ext/plugins/(?:(?P<plugin>archivexl|codeware|tweakxl|cyberwareex|inputloader)/(?P=plugin)|acu/acu_rs)\.dll"
+PRIMARY = (
+    HINT, NATIVE_PLUGIN,
     r"archive/pc/mod/[^/]+\.(?:archive|xl)",
     r"r6/scripts/(?:[^/]+/)*[^/]+\.reds",
     r"r6/tweaks/(?:[^/]+/)*[^/]+\.(?:yaml|yml|tweak)",
     r"r6/input/[^/]+\.xml",
-    r"bin/x64/plugins/cyber_engine_tweaks/mods/[^/]+/(?:[^/]+/)*[^/]+\.(?:lua|json)",
+    CET_MODS + r"[^/]+/(?:[^/]+/)*[^/]+\.(?:lua|json)",
+    CET_MODS + r"[^/]+/character-presets/(?:[^/]+/)*[^/]+\.acu\.preset",
 )
+# Uma pasta só ganha suporte a complementos se o mesmo ZIP trouxer a entrada principal.
+SCOPES = (
+    (CET_MODS, r"init\.lua"),
+    ("r6/scripts/", r"(?:[^/]+/)*[^/]+\.reds"),
+    ("r6/tweaks/", r"(?:[^/]+/)*[^/]+\.(?:tweak|ya?ml)"),
+    ("red4ext/plugins/", r"[^/]+\.dll"),
+)
+LICENSE = r"(?:licen[cs]e|copying|notice|authors|credits|third[_-]?party[_-]?licen[cs]es?)(?:\.md|\.txt)?"
+DATA_TYPES = frozenset("txt md json jsonc yaml yml toml ini cfg xml csv tsv preset png jpg jpeg webp dds ttf otf".split())
+ACTIVE_SUFFIX = re.compile(r"\.(?:exe|dll|asi|bat|cmd|ps1|vbs|js|lnk|scr|msi|com|hta|reg|url|lua|reds)(?:\.|$)")
+
+
+def data_folders(keys):
+    folders = set()
+    for key in keys:
+        for prefix, entry in SCOPES:
+            if not key.startswith(prefix):
+                continue
+            name, _, rest = key[len(prefix):].partition("/")
+            if prefix == "red4ext/plugins/" and not re.fullmatch(NATIVE_PLUGIN, key):
+                continue
+            if re.fullmatch(entry, rest):
+                folders.add(prefix + name)
+    return folders
+
+
+def classify(key, folders, extra):
+    if ACTIVE_SUFFIX.search(key.rsplit("/", 1)[-1].rsplit(".", 1)[0]):
+        return "blocked"
+    if any(re.fullmatch(pattern, key) for pattern in (*PRIMARY, *extra)):
+        return "primary"
+    for prefix, _ in SCOPES:
+        if not key.startswith(prefix):
+            continue
+        name, _, rest = key[len(prefix):].partition("/")
+        if prefix + name not in folders or not rest:
+            return "unowned"
+        leaf = rest.rsplit("/", 1)[-1]
+        if ACTIVE_SUFFIX.search(leaf):
+            return "blocked"
+        ext = leaf.rpartition(".")[2]
+        if re.fullmatch(LICENSE, leaf) or ("." in leaf and ext in DATA_TYPES):
+            return "data"
+        if prefix == "red4ext/plugins/" and leaf.endswith(".pdb"):
+            return "data"
+        return "blocked"
+    return "outside"
+
+
+def check_tree(keys):
+    for key in keys:
+        parts = key.split("/")
+        for n in range(1, len(parts)):
+            require("/".join(parts[:n]) not in keys,
+                    f"Um arquivo também aparece como pasta: {key}")
 
 
 # Conjuntos mínimos de identificação. A estrutura não autentica os binários.
@@ -146,6 +200,7 @@ def layout(items):
     for item in items:
         name = item.orig_filename.replace("\\", "/")
         parts = name.removesuffix("/").split("/")
+        require(len(parts) <= 64 and len(name) <= 4096, "Caminho longo ou profundo demais.")
         require(all(p and p[-1] not in ". " and not os.path.isreserved(p)
                     and not re.search(r'[<>:"|?*\x00-\x1f]', p) for p in parts),
                 f"Caminho inválido: {name}")
@@ -170,7 +225,8 @@ def inspect_zip(path, game):
         names = [item.orig_filename.replace("\\", "/") for item in archive.filelist]
         keys = {(n.partition("/")[2] if wrap else n).casefold() for n in names if not n.endswith("/")}
         _, extra = framework_info(keys)
-        formats = (*FORMATS, *extra)
+        check_tree(keys)
+        folders = data_folders(keys)
         unsupported = []
         for item in archive.infolist():
             name = item.orig_filename.replace("\\", "/")
@@ -184,8 +240,11 @@ def inspect_zip(path, game):
             if wrap:
                 name = name.partition("/")[2]
             key = name.casefold()
-            if mode == stat.S_IFDIR or not any(re.fullmatch(pattern, key) for pattern in formats):
-                unsupported.append(name)
+            kind = classify(key, folders, extra)
+            if mode == stat.S_IFDIR or kind not in ("primary", "data"):
+                reason = {"outside": "destino não autorizado", "unowned": "sem entrada principal compatível na pasta",
+                          "blocked": "tipo de arquivo não autorizado"}.get(kind, "pasta inválida")
+                unsupported.append(f"{name} ({reason})")
                 continue
             require(key not in files, f"Caminho duplicado: {name}")
             total += item.file_size
@@ -201,7 +260,7 @@ def inspect_zip(path, game):
             require(item.file_size or key.endswith(".xl") or re.fullmatch(HINT, key),
                     f"O arquivo está vazio e não pode ser incluído: {name}")
             with archive.open(item) as source:
-                sha = digest(source, item.file_size)
+                sha = digest(source, item.file_size, data_only=kind == "data")
             dest = local(game / name, missing=True) if game else None
             same = None
             if dest and dest.exists():
@@ -216,11 +275,12 @@ def inspect_zip(path, game):
     return files
 
 
-def catalog(folder, game, report=print, rejected=None):
+def catalog(folder, game, report=print, rejected=None, progress=None):
     result = {}
-    for path in sorted(folder.glob("*.zip")):
-        if path.name.lower().startswith("mod-butler-"):
-            continue
+    paths = sorted(p for p in folder.glob("*.zip") if not p.name.lower().startswith("mod-butler-"))
+    for index, path in enumerate(paths):
+        if progress:
+            progress("zip", index, len(paths), path.name)
         try:
             local(path)
             fingerprint = file_hash(path)
@@ -251,6 +311,8 @@ def catalog(folder, game, report=print, rejected=None):
                 rejected.append({"name": path.name, "reason": str(exc)})
             else:
                 report(f"Ignorado {path.name}: {exc}")
+    if progress:
+        progress("zip", len(paths), len(paths), "")
     return result
 
 
@@ -293,6 +355,7 @@ def plan(mods, selection, report=print):
                 owners.append(owner)
             else:
                 entries[key] = (entry, [owner])
+    check_tree(entries)
     require(len(entries) <= MAX_FILES and sum(e[2] for e, _ in entries.values()) <= MAX_BYTES,
             "Seleção excede o limite do pacote")
     return entries

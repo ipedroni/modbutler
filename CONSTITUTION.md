@@ -105,7 +105,7 @@ Mantenha Instalar e Desinstalar em abas separadas. Bloqueie a retirada que quebr
 - Mantenha um inventário de caminhos oficiais por versão e DLC a partir de uma referência confiável quando disponível. Proteja também os destinos oficiais conhecidos em todas as versões. Não considere uma instalação já modificada como referência limpa. Para destinos em áreas mistas, exija evidência de que o caminho pertence a um mod. Se houver dúvida, preserve o arquivo e explique. Documente a cobertura implementada.
 - Use um único plano de operações tanto na prévia quanto na execução. Valide a raiz real, os segmentos e o destino antes de qualquer operação. Rejeite caminhos absolutos, travessia para fora da raiz, caminhos de rede dentro do ZIP, nomes reservados, fluxos alternativos, links, junções e equivalências ambíguas no Windows. Não siga links na árvore do jogo.
 - Limite número de entradas, tamanho descompactado e expansão. Leia em fluxo e permita cancelamento. Não carregue o jogo inteiro em memória. Isole ZIPs inválidos, criptografados ou sem suporte e explique a correção.
-- Comparações de caminho seguem as regras do Windows, inclusive diferenças de caixa e de separador. Não use apenas a extensão ou a presença de uma pasta para autorizar uma alteração.
+- Comparações de caminho seguem as regras do Windows, inclusive diferenças de caixa e de separador. Não use apenas a extensão ou a presença de uma pasta para autorizar uma alteração. Para novos complementos de dados, prefira regras por estrutura, com evidência da entrada principal no mesmo pacote e na mesma pasta de mod. Mantenha regras específicas para binários nativos e áreas protegidas.
 
 | Situação | Ao gerar o ZIP | Ao desinstalar |
 |---|---|---|
