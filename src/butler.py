@@ -66,9 +66,9 @@ def file_hash(path):
 
 HINT = r"r6/config/redsuserhints/[^/]+\.toml"
 CET_MODS = "bin/x64/plugins/cyber_engine_tweaks/mods/"
-NATIVE_PLUGIN = r"red4ext/plugins/(?:(?P<plugin>archivexl|codeware|tweakxl|cyberwareex|inputloader)/(?P=plugin)|acu/acu_rs)\.dll"
+NATIVE_PLUGIN = r"red4ext/plugins/(?P<plugin>[^/]+)/(?P=plugin)(?:_rs)?\.dll"
 PRIMARY = (
-    HINT, NATIVE_PLUGIN,
+    HINT,
     r"archive/pc/mod/[^/]+\.(?:archive|xl)",
     r"r6/scripts/(?:[^/]+/)*[^/]+\.reds",
     r"r6/tweaks/(?:[^/]+/)*[^/]+\.(?:yaml|yml|tweak)",
@@ -112,6 +112,9 @@ PLUGIN_CONTENT = {
 def classify(key, folders, extra):
     if ACTIVE_SUFFIX.search(key.rsplit("/", 1)[-1].rsplit(".", 1)[0]):
         return "blocked"
+    if re.fullmatch(NATIVE_PLUGIN, key):
+        folder = key.split("/")[2]
+        return "blocked" if folder.startswith(".") or ACTIVE_SUFFIX.search(folder) else "primary"
     if any(re.fullmatch(pattern, key) for pattern in (*PRIMARY, *extra)):
         return "primary"
     for prefix, _ in SCOPES:
@@ -363,11 +366,11 @@ def plan(mods, selection, report=print):
     entries = {}
     for owner in selection:
         for key, entry in mods[owner]["files"].items():
-            require(entry[4] is not False, f"Arquivo diferente no disco: {entry[0]}")
+            require(entry[4] is not False, f"Já existe um arquivo diferente no disco no mesmo caminho de {owner}: {entry[0]}. Confira se é uma atualização.")
             if key in entries:
                 previous, owners = entries[key]
                 require(previous[2:4] == entry[2:4],
-                        f"Conflito entre {owners[0]} e {owner}: {entry[0]}")
+                        f"Conflito: {owners[0]} e {owner} usam o mesmo caminho com conteúdos diferentes: {entry[0]}. Selecione apenas um deles.")
                 owners.append(owner)
             else:
                 entries[key] = (entry, [owner])

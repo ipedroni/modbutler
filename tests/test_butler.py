@@ -157,7 +157,7 @@ class Packages(unittest.TestCase):
                                        "r6/scripts/" + name: content})
         self.assertFalse(self.scan())
 
-    def test_base_installation(self):
+    def test_reported_plugin_layouts(self):
         plugins = {
             "ArchiveXL": ["Bundle/ArchiveXL.archive", "Bundle/Migration.xl",
                           "Bundle/PhotoModeScope.xl", "Bundle/Extra/OtherScope.xl"],
@@ -193,7 +193,7 @@ class Packages(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "diferente"):
             b.plan(self.scan(), ["redscript"])
 
-    def test_base_installation_boundaries(self):
+    def test_plugin_layout_boundaries(self):
         plugin = "red4ext/plugins/Codeware/"
         for index, path in enumerate(["Scripts/other.dll", "Data/bad.exe.dat", "Bundle/bad.exe",
                                       "Other/x.reds", "Scripts/file.dat", "../escape.reds",
@@ -206,6 +206,45 @@ class Packages(unittest.TestCase):
                                     "engine/config/base/scripts.ini": "x",
                                     "r6/config/cybercmd/other.toml": "x"})
         self.assertFalse(self.scan())
+
+    def test_unseen_plugin_names(self):
+        self.framework("RED4ext")
+        self.framework("redscript")
+        for name, suffix in (("Solar Fields", ""), ("OtherPlugin", "_rs")):
+            root = f"red4ext/plugins/{name}/"
+            self.add("unrelated-" + name, files={
+                root + "Bundle/resource.xl": "data",
+                root + "Data/maps/index.dat": "data",
+                root + "Scripts/example.reds": "source",
+                root + name.lower() + suffix + ".dll": "fixture"})
+        mods = self.scan()
+        self.assertEqual(len(mods), 4)
+        for name in ("unrelated-Solar Fields", "unrelated-OtherPlugin"):
+            self.assertEqual(set(mods[name]["deps"]), {"RED4ext", "redscript"})
+        b.generate(self.folder, self.game, list(mods), self.out, mods)
+        with ZipFile(self.out) as z:
+            self.assertIn("red4ext/plugins/OtherPlugin/otherplugin_rs.dll", z.namelist())
+
+    def test_name_is_not_authorization(self):
+        for name, path in (("ArchiveXL", "bin/x64/extra.dll"),
+                           ("Codeware", "red4ext/plugins/Other/Codeware.dll"),
+                           ("TweakXL", "red4ext/plugins/TweakXL/Data/extra.dll"),
+                           ("Demo", "red4ext/plugins/Demo.exe/Demo.exe.dll")):
+            self.add(name, files={path: "fixture"})
+        self.assertFalse(self.scan())
+
+    def test_same_folder_distinct_files(self):
+        self.framework("redscript")
+        self.add("A", files={"r6/scripts/A.reds": "one"})
+        self.add("B", files={"r6/scripts/B.reds": "two"})
+        names = ["A", "B", "redscript"]
+        b.generate(self.folder, self.game, names, self.out, self.scan())
+        with ZipFile(self.out) as result:
+            self.assertEqual(result.read("r6/scripts/A.reds"), b"one")
+            self.assertEqual(result.read("r6/scripts/B.reds"), b"two")
+        self.add("B", files={"R6/Scripts/a.reds": "two"})
+        with self.assertRaisesRegex(ValueError, "mesmo caminho"):
+            b.plan(self.scan(), names)
 
     def test_cli(self):
         self.add("A")

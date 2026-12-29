@@ -100,10 +100,6 @@ Na aba Instalar, ao alterar a seleção e imediatamente antes de gerar o ZIP, ve
 Mantenha Instalar e Desinstalar em abas separadas. Bloqueie a retirada que quebre uma dependência obrigatória conhecida. Use o mesmo plano na prévia e na execução. Exija confirmação, revalide cada arquivo e seus proprietários, verifique a cópia recuperável fora do jogo antes da retirada e permita desfazer sem sobrescrever. Interrompa se algo mudar e informe resultados parciais.
 ### VI. Regras para o mecanismo de arquivos
 
-### Base de compatibilidade
-
-Considere ACU, ArchiveXL, CET, Codeware, Cyberware-EX, Equipment-EX, RED4ext, redscript e TweakXL a base de compatibilidade do projeto. Cubra os layouts conhecidos com testes de regressão em instalações fictícias. Isso não torna todos os nove obrigatórios para todo usuário. Aplique as mesmas verificações de conteúdo, destino, conflitos e dependências a todos os pacotes, independentemente do nome.
-
 ### Proteção e conflitos
 
 - Mantenha um inventário de caminhos oficiais por versão e DLC a partir de uma referência confiável quando disponível. Proteja também os destinos oficiais conhecidos em todas as versões. Não considere uma instalação já modificada como referência limpa. Para destinos em áreas mistas, exija evidência de que o caminho pertence a um mod. Se houver dúvida, preserve o arquivo e explique. Documente a cobertura implementada.

@@ -1,5 +1,12 @@
 # Histórico de versões do Mod Butler
 
+## v062 — 2026-12-29
+
+- O botão Gerar ZIP fica cinza e desativado enquanto a seleção não estiver pronta. O rodapé explica o motivo. As mensagens de conflito identificam o caminho exato.
+
+- Corrigimos a decisão da v061. Os exemplos de instalação orientam os testes e não definem uma lista de mods privilegiados na constituição.
+- O leitor reconhece a entrada de plugins RED4ext pela relação entre a pasta e a DLL principal, inclusive com nomes inéditos. O reconhecimento não certifica o código do plugin. Continuam valendo os controles de destino, dependências e conflitos.
+
 ## v061 — 2026-12-29
 
 - Reconhece recursos, scripts e dados internos dos plugins RED4ext em Bundle, Scripts e Data. Inclui a configuração cybercmd do redscript junto com o compilador.

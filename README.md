@@ -108,9 +108,7 @@ O manifesto também aceita CET, Cyber Engine Tweaks, RED4ext e redscript como id
 
 A primeira barra conta os ZIPs examinados, inclusive os rejeitados. A segunda conta os mods aceitos e mostra a origem da verificação. O percentual de cada etapa mede itens concluídos. Um arquivo grande pode demorar mais que os demais. A segunda etapa também inclui a análise local de mods sem ID do Nexus.
 
-### Instalação básica
-
-A base de compatibilidade inclui ACU, ArchiveXL, CET, Codeware, Cyberware-EX, Equipment-EX, RED4ext, redscript e TweakXL. A seleção continua individual. O suporte cobre os layouts testados e não garante que uma versão específica seja compatível com o jogo.
+### Estrutura de plugins
 
 Em plugins RED4ext reconhecidos, a DLL do próprio plugin permite incluir arquivos de Bundle (.archive e .xl), Scripts (.reds) e Data (.dat) no mesmo ZIP. Os scripts .reds exigem redscript. O pacote do compilador também aceita r6/config/cybercmd/scc.toml quando contém engine/tools/scc.exe e engine/config/base/scripts.ini.
 
@@ -125,7 +123,7 @@ O leitor identifica as pastas de mods pelo conteúdo do mesmo ZIP, antes de conf
 | Pasta individual em r6/tweaks | Arquivo .yaml, .yml ou .tweak |
 | Pasta individual em red4ext/plugins | Plugin nativo já suportado |
 
-Novas DLLs, executáveis, formatos desconhecidos e destinos fora das áreas previstas continuam sujeitos a revisão. A conferência não autentica os arquivos nem substitui uma análise de segurança.
+O reconhecimento estrutural permite incluir plugins novos no ZIP. Não comprova a origem nem a segurança de uma DLL. DLLs adicionais fora do padrão, executáveis desconhecidos e destinos fora das áreas previstas continuam bloqueados. A conferência não autentica os arquivos nem substitui uma análise de segurança.
 
 ### Limites desta versão
 
@@ -138,7 +136,7 @@ Novas DLLs, executáveis, formatos desconhecidos e destinos fora das áreas prev
 | r6/input/ | .xml |
 | r6/config/redsUserHints/ | .toml |
 | bin/x64/plugins/cyber_engine_tweaks/mods/Nome/character-presets/ e subpastas | .acu.preset |
-| red4ext/plugins/Nome/ | DLL de mesmo nome e arquivos auxiliares previstos para ArchiveXL, Codeware, TweakXL, CyberwareEx e InputLoader |
+| red4ext/plugins/Nome/ | Nome.dll ou Nome_rs.dll diretamente na pasta do plugin, com os complementos previstos |
 | bin/x64/plugins/cyber_engine_tweaks/mods/Nome/ e subpastas | .lua e .json |
 
 Aceita pacotes mistos e remove uma pasta externa única quando os destinos internos correspondem aos formatos aceitos. Um arquivo incompatível impede a inclusão do pacote inteiro. Não execute scripts de origem desconhecida. O programa não executa os scripts nem confirma que o jogo os carregou. A validação de caminhos não detecta todas as variantes opcionais. Confira o conteúdo antes da extração.

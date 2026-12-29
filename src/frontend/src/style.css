@@ -51,3 +51,6 @@ footer{position:fixed;bottom:0;left:0;right:0;border-top:1px solid var(--border)
 .reading{padding:16px 20px;gap:8px;margin-bottom:16px;font-variant-numeric:tabular-nums}
 .reading p{overflow-wrap:anywhere}
 .reading [data-slot=progress-indicator]{height:100%}
+footer .generate:disabled{background:var(--muted);border-color:var(--border);color:var(--muted-foreground);opacity:1;box-shadow:none;cursor:not-allowed}
+footer .bar>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+#zip-hint{max-height:4.5em;overflow:auto}
