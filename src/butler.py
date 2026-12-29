@@ -203,7 +203,7 @@ def requirements(files, declared):
 
 def candidates(mods, name, version):
     for key, mod in mods.items():
-        matches = name in mod["provides"] if name in FRAMEWORKS else key == name
+        matches = name in mod["provides"] if name in FRAMEWORKS else key == name or key.rsplit("/", 1)[-1] == name
         if name.startswith("Nexus #"):
             matches = name[7:] in mod.get("ids", [])
         if matches and (version == "*" or version == mod["version"]):
@@ -294,10 +294,25 @@ def inspect_zip(path, game):
     return files
 
 
+def packages(folder):
+    pending = [folder]
+    while pending:
+        directory = local(pending.pop())
+        with os.scandir(directory) as entries:
+            for item in entries:
+                if item.is_symlink() or item.is_junction():
+                    continue
+                if item.is_dir(follow_symlinks=False):
+                    pending.append(Path(item.path))
+                elif item.name.lower().endswith(".zip") and not item.name.lower().startswith("mod-butler-"):
+                    yield Path(item.path)
+
+
 def catalog(folder, game, report=print, rejected=None, progress=None):
     result = {}
-    paths = sorted(p for p in folder.glob("*.zip") if not p.name.lower().startswith("mod-butler-"))
+    paths = sorted(packages(folder))
     for index, path in enumerate(paths):
+        relative = path.relative_to(folder).as_posix()
         if progress:
             progress("zip", index, len(paths), path.name)
         try:
@@ -321,13 +336,13 @@ def catalog(folder, game, report=print, rejected=None, progress=None):
             files = inspect_zip(path, game)
             provides, _ = framework_info(files.keys())
             deps, evidence = requirements(files, deps)
-            result[path.stem] = dict(path=path, sha=fingerprint, version=version,
+            result[relative[:-4]] = dict(path=path, sha=fingerprint, version=version,
                                      provides=provides, evidence=evidence,
                                      deps=deps, known="requires" in data, files=files,
                                      installed=all(f[4] for f in files.values()))
         except (ValueError, OSError, BadZipFile, RuntimeError, zlib.error, EOFError) as exc:
             if rejected is not None:
-                rejected.append({"name": path.name, "reason": str(exc)})
+                rejected.append({"name": relative, "reason": str(exc)})
             else:
                 report(f"Ignorado {path.name}: {exc}")
     if progress:

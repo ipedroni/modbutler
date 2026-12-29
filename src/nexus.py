@@ -120,7 +120,7 @@ def guess(name, mod):
                if f"red4ext/plugins/{plugin}/{plugin}.dll" in mod["files"])
     if ids:
         return BASE + ids[0] if len(ids) == 1 else ""
-    return suggestion(name, [])
+    return suggestion(name.rsplit("/", 1)[-1], [])
 
 
 def compatible(name, mod, info):
@@ -130,7 +130,7 @@ def compatible(name, mod, info):
     # Um ID extraído de um nome só é suficiente com evidência no título.
     def compact(value):
         return re.sub(r"[\W_]+", "", value.casefold())
-    prefix = re.split(r"[ _-]" + info["id"] + r"[ _-]", name, maxsplit=1)[0]
+    prefix = re.split(r"[ _-]" + info["id"] + r"[ _-]", name.rsplit("/", 1)[-1], maxsplit=1)[0]
     title, label = compact(info["name"]), compact(prefix)
     return bool(title and label and (title == label or
                 (min(len(label), len(title)) >= 4 and (title in label or label in title))))

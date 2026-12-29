@@ -11,7 +11,19 @@ Dê dois cliques em **modbutler.cmd**. O navegador abre automaticamente. O termi
 1. Escolha a pasta dos ZIPs e a raiz do jogo fictício ou cole os caminhos e clique em **Ler ZIPs**.
 2. Selecione os mods. Abra os detalhes para consultar os arquivos por pasta. Confira as dependências e os avisos.
 3. Clique em **Gerar ZIP**. Se faltarem dependências, inclua os pacotes compatíveis ou escolha **Gerar ZIP mesmo assim**. Os mods podem não funcionar sem elas. Para resolver conflitos, abra **Ver conflito** e desmarque um dos mods indicados. O pacote é criado junto aos ZIPs de origem. Extraia manualmente apenas no jogo fictício e preserve arquivos existentes.
-4. Clique em **Verificar novamente** e consulte **Desinstalar** para conferir a presença dos arquivos. A retirada está desativada.
+4. Clique em **Verificar novamente** e consulte **Desinstalar** para conferir os arquivos encontrados.
+
+O aplicativo procura ZIPs também nas subpastas, sem seguir links ou junções. Busque pelo nome da subpasta ou pelo caminho relativo, como `Extras/UI`. Dois ZIPs com o mesmo nome em pastas diferentes aparecem separadamente. Deixe cada manifesto JSON ao lado do respectivo ZIP. O prefixo `mod-butler-` fica reservado aos pacotes gerados.
+
+## Desinstalar e desfazer no Windows
+
+1. Feche o jogo e mantenha os ZIPs de todos os mods na biblioteca. Escolha **Desinstalar**, marque os mods e clique em **Revisar retirada**.
+2. Confira a pasta do jogo, os arquivos que saem e os que ficam. Se outro mod precisar de uma dependência selecionada, mantenha a dependência ou selecione também o mod que precisa dela. **Cancelar** fecha a prévia sem mudar o jogo.
+3. Clique em **Confirmar retirada** para criar e verificar as cópias antes de retirar os arquivos. Se a operação parar, confira a contagem e use **Desfazer retirada**. A recuperação funciona também após reabrir o aplicativo e começa pela operação mais recente da mesma instalação. Ela não substitui arquivos existentes. Se houver conteúdo diferente, a restauração para e indica o caminho.
+
+O Mod Butler compara os caminhos e o conteúdo dos ZIPs aceitos com o disco. Consulta também os proprietários verificados no histórico, inclusive quando o ZIP saiu da biblioteca. Se um caminho ainda pertence a outro pacote, o arquivo fica. Se todos os donos saírem juntos, o arquivo idêntico sai uma única vez. A prévia preserva arquivos alterados ou de origem incerta. Nenhuma pasta é apagada.
+
+Esta primeira versão só retira arquivos reconhecidos em `archive/pc/mod/`, `r6/scripts/`, `r6/tweaks/`, `r6/input/`, `red4ext/plugins/` e `bin/x64/plugins/cyber_engine_tweaks/mods/`. Componentes em outras áreas, como os carregadores em `bin/x64/` e os arquivos de `engine/`, permanecem no disco. A retirada pode ser parcial. Mods ausentes tanto da biblioteca quanto do histórico podem compartilhar arquivos sem que o aplicativo consiga identificá-los.
 
 Para testar o fluxo após o build, rode `../../../assets/shared/nodejs/24/node.exe tests/ui.mjs` com o Microsoft Edge instalado.
 
@@ -24,6 +36,10 @@ Na primeira leitura válida de ZIPs pela interface, o Mod Butler cria a pasta `%
 | folders | Últimos caminhos válidos dos ZIPs e do jogo. A pasta do jogo pode ficar em branco. |
 | verified_files | Instalação, hash do pacote, ID do mod, caminhos, tamanhos e SHA-256 verificados. Os registros são independentes das preferências de pastas. |
 | associations | Associações por SHA-256, dados públicos do Nexus, requisitos e horário da consulta. |
+| inventory | Pacotes verificados, requisitos e estado de retirada por instalação. |
+| removals | Diário de cada retirada, plano confirmado e progresso da recuperação. |
+
+Ao confirmar uma retirada, o aplicativo cria `%LOCALAPPDATA%\Mod Butler\backups`. Reserve espaço para uma cópia dos arquivos. As cópias persistem depois da restauração. Preserve essa pasta e o banco para manter a recuperação disponível.
 
 A cada abertura, a interface recupera os caminhos e lê os arquivos novamente. A seleção começa vazia. Nenhum ZIP é gerado automaticamente. Se uma unidade estiver desconectada, reconecte-a e clique em **Verificar novamente**. Sem acesso ao jogo, você ainda pode consultar os ZIPs.
 
@@ -154,4 +170,4 @@ O reconhecimento estrutural permite incluir plugins novos no ZIP. Não comprova 
 
 Aceita pacotes mistos e remove uma pasta externa única quando os destinos internos correspondem aos formatos aceitos. Um arquivo incompatível impede a inclusão do pacote inteiro. Não execute scripts de origem desconhecida. O programa não executa os scripts nem confirma que o jogo os carregou. A validação de caminhos não detecta todas as variantes opcionais. Confira o conteúdo antes da extração.
 
-O limite é de 4.096 entradas, 2 GiB descompactados e expansão de até 200 vezes por arquivo. O prefixo mod-butler- é reservado para saídas. São aceitos os arquivos de licença previstos nas pastas de scripts e plugins, acu_rs.dll na pasta do ACU e scc_lib.dll no pacote do redscript. Arquivos .toml em r6/config/redsUserHints/ podem ter zero bytes. Arquivos .xl podem ser vazios e têm uma tolerância acumulada de 16 MiB acima da razão de compressão por ZIP. Arquivos isolados das três ferramentas ficam fora da seleção. O aplicativo não autentica plugins nativos. Confira a origem antes de extrair. Não há inventário oficial completo, garantia contra alterações simultâneas, histórico completo de operações ou desinstalação. Não use na instalação real.
+O limite é de 4.096 entradas, 2 GiB descompactados e expansão de até 200 vezes por arquivo. O prefixo mod-butler- é reservado para saídas. São aceitos os arquivos de licença previstos nas pastas de scripts e plugins, acu_rs.dll na pasta do ACU e scc_lib.dll no pacote do redscript. Arquivos .toml em r6/config/redsUserHints/ podem ter zero bytes. Arquivos .xl podem ser vazios e têm uma tolerância acumulada de 16 MiB acima da razão de compressão por ZIP. Arquivos isolados das três ferramentas ficam fora da seleção. O aplicativo não autentica plugins nativos. Confira a origem antes de extrair. A desinstalação é experimental. Ainda não há um inventário completo dos arquivos oficiais por versão e DLC nem garantia contra todas as alterações simultâneas. Teste em uma instalação fictícia.

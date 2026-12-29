@@ -1,5 +1,10 @@
 # Histórico de versões do Mod Butler
 
+## v100 — 2026-12-29
+
+- A aba Desinstalar permite revisar, confirmar e desfazer retiradas de arquivos verificados em pastas de mods. Arquivos compartilhados, alterados e protegidos ficam no disco.
+- A biblioteca procura ZIPs nas subpastas e usa o caminho relativo para distinguir pacotes de mesmo nome.
+
 ## v091 — 2026-12-29
 
 - Os botões do cartão de pastas ficam juntos à direita.

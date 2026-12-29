@@ -18,7 +18,9 @@ declare const __APP_VERSION__: string
 type Nexus={id:string;name:string;url:string;partial:boolean;rows:{name:string;id:string|null;notes:string|null;enforce:boolean}[]}
 type Mod = {name:string;update:boolean;notice:"missing"|"offline"|null;nexus:Nexus|null;remote:Record<string,string>;provides:string[];options:Record<string,string[]>;evidence:Record<string,string>;sha:string;version:string|null;deps:Record<string,string>;known:boolean;installed:boolean;changed:boolean;found:number;files:string[];size:number}
 type Paths = {folder:string;game:string}
-type Scan = {id:string;paths:Paths;gameReady:boolean;warning:string;mods:Mod[];issues:{name:string;reason:string}[]}
+type Undo={id:string;partial:boolean;names:string[]}
+type RemovalPreview={token:string;names:string[];blockers:string[];remove:string[];preserve:{path:string;reason:string}[]}
+type Scan = {id:string;paths:Paths;gameReady:boolean;warning:string;mods:(Mod&{retired:boolean})[];issues:{name:string;reason:string}[];undo?:Undo}
 type Missing={parent:string;dependency:string;version:string;options:string[]}
 type Plan = {conflictMessage?:string;missing?:Missing[];conflicts?:Record<string,Record<string,string[]>>;changes?:{path:string;mod:string}[];count:number;warnings:string[];error?:string}
 type Reading={stage:'zip'|'check'|'nexus'|'cache';done:number;total:number;name:string}
@@ -148,14 +150,17 @@ function App(){
   const [error,setError]=useState('')
   const [output,setOutput]=useState('')
   const [tab,setTab]=useState('install')
+  const [preview,setPreview]=useState<RemovalPreview>()
+  const [undoing,setUndoing]=useState(false)
+  const [result,setResult]=useState('')
   const [query,search]=useState('')
   const install=tab==='install'
   const mods=scan?.mods??[]
   const review=(scan?.issues??[]).filter(i=>(i.name+" "+i.reason).toLowerCase().includes(query.toLowerCase()))
-  const visible=mods.filter(m=>(install||m.found)&&[m.name,m.nexus?.name||"",...m.provides,...m.files].some(t=>t.toLowerCase().includes(query.toLowerCase())))
+  const visible=mods.filter(m=>(install||(m.found&&!m.retired))&&[m.name,m.nexus?.name||"",...m.provides,...m.files].some(t=>t.toLowerCase().includes(query.toLowerCase())))
   const hidden=selection.filter(n=>!visible.some(m=>m.name===n)).length
   function change(next:string[]){
-    select(next);setPlan(undefined);setError('');setOutput('')
+    select(next);setPlan(undefined);setError('');setOutput('');setResult('');setPreview(undefined);setUndoing(false)
   }
   function edit(next:typeof paths){
     setPaths(next);setScan(undefined);change([]);search('')
@@ -195,12 +200,29 @@ function App(){
     })
   }
   useEffect(()=>{
-    if(!scan||!selection.length)return
+    if(!install||!scan||!selection.length)return
     let active=true
     request<Plan>('plan',{id:scan.id,selection}).then(p=>{if(active)setPlan(p)})
       .catch(e=>{if(active)setPlan({count:0,warnings:[],error:e.message})})
     return ()=>{active=false}
-  },[selection,scan])
+  },[selection,scan,install])
+  function reviewRemoval(){
+    if(!scan||install||!selection.length)return
+    run('Verificando arquivos compartilhados…',async()=>{
+      setPreview(await request<RemovalPreview>('preview',{id:scan.id,selection}))
+    })
+  }
+  function confirmRemoval(){
+    const token=undoing?scan?.undo?.id:preview?.token
+    if(!scan||install||!token||busy)return
+    setPreview(undefined);setUndoing(false)
+    run(undoing?'Restaurando arquivos…':'Conferindo cópias e retirando arquivos…',async()=>{
+      const outcome=await request<{count:number;stopped?:string}>(undoing?'undo':'remove',{id:scan.id,token,confirm:true})
+      await read(paths)
+      if(outcome.stopped)setError('Operação interrompida. '+(undoing?'Restaurados':'Retirados')+' · '+outcome.count+'. '+outcome.stopped)
+      else setResult((undoing?'Arquivos restaurados':'Arquivos retirados')+' · '+outcome.count)
+    })
+  }
   const blocked=busy||reading||associating?'Aguarde a conclusão da operação.'
     :!scan?.gameReady?'Escolha as pastas e verifique o jogo.'
     :!selection.length?'Selecione pelo menos um mod.'
@@ -225,19 +247,22 @@ function App(){
     return ()=>clearInterval(timer)
   },[closed])
   if(closed)return <main className="wrap"><h1>Mod Butler encerrado</h1><p>Você pode fechar esta aba.</p></main>
-  const editable=!!(install&&!busy&&!reading&&!associating)
+  const editable=!busy&&!reading&&!associating
   const status=busy||error||scan?.warning||''
   const panel=busy&&!scan?null:<>
     <div className="bar">
       <h2>{install?'Mods disponíveis':'Mods encontrados'} <small>{visible.length}</small></h2>
-      <label className="search"><Search/><Input aria-label="Buscar mods" placeholder="Buscar mod ou arquivo" value={query} onChange={e=>search(e.target.value)}/></label>
+      <label className="search"><Search/><Input aria-label="Buscar mods" placeholder="Buscar mod, pasta ou arquivo" value={query} onChange={e=>search(e.target.value.replaceAll('\\','/'))}/></label>
     </div>
     {install&&review.length>0&&<details className="review" open={!visible.length}>
       <summary>Fora da seleção ({review.length}) · Ver motivos</summary>
       <p>O Mod Butler deixou cada ZIP de fora para evitar uma instalação incompleta. Os arquivos originais continuam intactos.</p>
       {review.map(i=><div key={i.name}><strong>{i.name}</strong>{i.reason.includes("\n")?<details><summary>Ver caminhos e motivos</summary><p className="whitespace-pre-line">{i.reason}</p></details>:<p>{i.reason}</p>}</div>)}
     </details>}
-    {!install&&<p className="alert">A retirada de arquivos ainda está desativada. Você pode conferir os arquivos encontrados.</p>}
+    {!install&&scan?.undo&&<div className="bar review">
+      <p>{scan.undo.partial?'Operação interrompida. Confira a recuperação de ':'Última retirada · '}{scan.undo.names.join(', ')}</p>
+      <Button variant="outline" disabled={!editable} onClick={()=>setUndoing(true)}>Desfazer retirada</Button>
+    </div>}
     {!visible.length&&install&&review.length?null:!visible.length?<Card className="empty">
       <div className="mark"><PackageOpen size={34}/></div>
       <h3>{busy||(!scan?'Sua biblioteca de mods':query?'Nenhum resultado':install?'Nenhum ZIP compatível':'Nenhum arquivo encontrado')}</h3>
@@ -247,7 +272,7 @@ function App(){
       const selected=selection.includes(m.name)
       const conflicts=install&&selected?plan?.conflicts?.[m.name]:undefined
       const displayName=m.nexus?.name||m.provides.join(', ')
-      const title=displayName&&mods.filter(d=>(d.nexus?.name||d.provides.join(', '))===displayName).length===1?displayName:m.name
+      const title=!m.name.includes('/')&&displayName&&mods.filter(d=>(d.nexus?.name||d.provides.join(', '))===displayName).length===1?displayName:m.name
       const state=m.changed?'Arquivo alterado':m.update?'Versão diferente':m.installed?'Instalado':!scan?.gameReady?'Sem verificação':m.found?'Instalação parcial':'Disponível'
       const native=m.files.some(f=>/\.(dll|exe|asi)$/i.test(f))
       const needs=Object.entries(m.deps).map(([n,v])=>{
@@ -261,9 +286,9 @@ function App(){
       const summary=pending.length>1?pending.length+' dependências pendentes'
         :pending.length?'Falta '+(m.remote[pending[0].n]||pending[0].n)
         :m.notice==='offline'?'Nexus indisponível':m.notice==='missing'?'Sem link do Nexus':incomplete?'Verificação parcial':needs.length?'Dependências atendidas':'Sem dependências obrigatórias'
-      return <Card key={m.name} className={'mod '+(selected&&install?'selected':'')}>
+      return <Card key={m.name} className={'mod '+(selected?'selected':'')}>
         <label className="row"><Box/><strong title={m.name}>{title}</strong>{m.version&&<small title={m.version}>v{m.version}</small>}
-          {install&&<Checkbox aria-label={m.name} checked={selected} disabled={!editable} onCheckedChange={value=>change(value?[...selection,m.name]:selection.filter(n=>n!==m.name))}/>}</label>
+          <Checkbox aria-label={m.name} checked={selected} disabled={!editable} onCheckedChange={value=>change(value?[...selection,m.name]:selection.filter(n=>n!==m.name))}/></label>
         <p className="state">{state} · {m.files.length} {m.files.length===1?'arquivo':'arquivos'}</p>
         <Dialog>
           <div className="card-actions">
@@ -304,10 +329,10 @@ function App(){
   </>
   return <><ScrollArea className="library-scroll"><header><div className="wrap row"><span className="logo"><Layers3/></span><b>Mod Butler <small>{__APP_VERSION__}</small></b><span className="game">Cyberpunk 2077</span><span className="local"><ShieldCheck/>Servidor local</span><Button variant="outline" disabled={!!busy||!!reading||associating} onClick={()=>run("Encerrando…",async()=>{await request("close",{});setClosed(true)})}>Encerrar</Button></div></header>
     <main className="wrap">
-      <Tabs value={tab} onValueChange={v=>{setTab(String(v));search('')}}>
+      <Tabs value={tab} onValueChange={v=>{if(!busy){setTab(String(v));change([]);search('')}}}>
         <div className="bar"><h1>Biblioteca de mods</h1><TabsList aria-label="Operação"><TabsTab value="install">Instalar</TabsTab><TabsTab value="remove">Desinstalar</TabsTab></TabsList></div>
         <Card className="folders">
-          <p>O aplicativo lembra as pastas neste computador e as lê ao abrir. A consulta ao Nexus usa apenas IDs públicos.</p>
+          <p>O aplicativo lembra as pastas e procura ZIPs também nas subpastas. A consulta ao Nexus usa apenas IDs públicos.</p>
           {(['folder','game'] as const).map(k=><div key={k} className="path">
             <label htmlFor={k}>{k==='folder'?<FileArchive/>:<Gamepad2/>}{k==='folder'?'ZIPs dos mods':'Cyberpunk 2077'}</label>
             <Input id={k} disabled={!!busy||!!reading||associating} placeholder="Cole o caminho da pasta" value={paths[k]} onChange={e=>edit({...paths,[k]:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'&&paths.folder)run('Lendo ZIPs e consultando o Nexus…',()=>read(paths))}}/>
@@ -329,6 +354,32 @@ function App(){
         <TabsPanel value="install">{panel}</TabsPanel><TabsPanel value="remove">{panel}</TabsPanel>
       </Tabs>
     </main></ScrollArea>
+    <Dialog open={!!preview||undoing} onOpenChange={open=>{if(!open){setPreview(undefined);setUndoing(false)}}}>
+      <DialogPopup className="mod-popup" closeProps={{'aria-label':'Fechar'}}>
+        <DialogHeader>
+          <DialogTitle>{undoing?'Desfazer retirada?':'Revisar desinstalação'}</DialogTitle>
+          <DialogDescription>{undoing?'Os arquivos existentes serão preservados.':
+            'Feche o jogo antes de confirmar. O Mod Butler salva uma cópia de recuperação e mantém as pastas e os ZIPs.'}</DialogDescription>
+        </DialogHeader>
+        <ScrollArea className="mod-body">
+          <strong>{(undoing?scan?.undo?.names:preview?.names)?.join(', ')}</strong>
+          <p>{paths.game}</p>
+          {preview&&<>
+            {preview.blockers.map(reason=><div key={reason} className="alert" role="alert">{reason} Mantenha a dependência ou selecione também o mod que precisa dela.</div>)}
+            <h3>Arquivos para retirar ({preview.remove.length})</h3>
+            {preview.remove.map(path=><p key={path}>{path}</p>)}
+            {!preview.remove.length&&<p>Nenhum arquivo pode ser retirado com segurança.</p>}
+            {!!preview.preserve.length&&<h3>Arquivos que ficam ({preview.preserve.length})</h3>}
+            {preview.preserve.map(item=><div className="dep" key={item.path}>{item.path}<p>{item.reason}</p></div>)}
+          </>}
+        </ScrollArea>
+        <div className="dependency-actions">
+          <Button variant="ghost" onClick={()=>{setPreview(undefined);setUndoing(false)}}>Cancelar</Button>
+          <Button disabled={!editable||(!undoing&&(!preview?.remove.length||!!preview.blockers.length))}
+            onClick={confirmRemoval}>{undoing?'Restaurar arquivos':'Confirmar retirada'}</Button>
+        </div>
+      </DialogPopup>
+    </Dialog>
     <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>
       <DialogPopup className="mod-popup" closeProps={{'aria-label':'Fechar'}}>
         <DialogHeader>
@@ -358,7 +409,12 @@ function App(){
     </Dialog>
     <footer><div className="wrap bar">{install?<><div aria-live="polite"><strong>{selection.length} {selection.length===1?'mod selecionado':'mods selecionados'}{hidden?' · '+hidden+' fora do filtro':''}{plan?.count?' · '+plan.count+(plan.count===1?' arquivo':' arquivos'):''}</strong>
       <p id="zip-hint">{blocked||(missing.length?'Há dependências pendentes. Clique em Gerar ZIP para revisar.':plan?.changes?.length?'Atualização · Confira a lista de arquivos antes de extrair.':plan?.warnings.some(w=>w.includes("sem declaração"))?'Verificação parcial. Confira os requisitos nas páginas dos mods.':'O ZIP será salvo junto aos mods. A extração é manual.')}</p></div>
-      <div className="row">{!!selection.length&&<Button disabled={!!busy||!!reading||associating} variant="ghost" onClick={()=>change([])}>Limpar seleção</Button>}<Button className="generate" aria-describedby="zip-hint" disabled={!!blocked} onClick={()=>generate()}><FileArchive/>Gerar ZIP</Button></div></>:<strong>Somente consulta · Nenhum arquivo será removido</strong>}</div></footer>
+      <div className="row">{!!selection.length&&<Button disabled={!!busy||!!reading||associating} variant="ghost" onClick={()=>change([])}>Limpar seleção</Button>}<Button className="generate" aria-describedby="zip-hint" disabled={!!blocked} onClick={()=>generate()}><FileArchive/>Gerar ZIP</Button></div></>:<>
+        <div aria-live="polite"><strong>{busy||error||result||('Seleção · '+selection.length+(hidden?' · '+hidden+' fora do filtro':''))}</strong>
+          <p>Confira o que será retirado antes de confirmar.</p></div>
+        <div className="row">{!!selection.length&&<Button variant="ghost" disabled={!editable} onClick={()=>change([])}>Limpar seleção</Button>}
+          <Button disabled={!editable||!selection.length||!scan?.gameReady} onClick={reviewRemoval}>Revisar retirada</Button></div>
+      </>}</div></footer>
   </>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

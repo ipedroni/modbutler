@@ -14,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import butler as b
 import nexus
+from removal import Removal
 
 DIST = Path(__file__).resolve().parent / "frontend" / "dist"
 TOKEN = secrets.token_urlsafe(32)
@@ -37,6 +38,12 @@ class Session:
         self.confirmed = {}
         self.store = nexus.Associations(database or Path(os.environ["LOCALAPPDATA"]) / "Mod Butler" / "nexus.sqlite3")
         self.id = None
+        self.preview = None
+
+    def removal_plan(self, selection):
+        mods = self.prepare(b.catalog(self.folder, self.game), self.game)
+        b.require(mods == self.mods, "O jogo ou os ZIPs mudaram. Verifique as pastas novamente.")
+        return self.removal.plan(mods, selection)
 
     def prepare(self, mods, game, record=False):
         nexus.enrich(mods, self.confirmed)
@@ -77,6 +84,7 @@ class Session:
             return {"path": choose()}
         if action == "scan":
             self.id = None
+            self.preview = None
             b.require(str(data["folder"]).strip(), "Escolha a pasta dos ZIPs.")
             try:
                 folder = b.local(data["folder"])
@@ -109,11 +117,13 @@ class Session:
             except (OSError, sqlite3.Error, json.JSONDecodeError) as exc:
                 raise ValueError("Não foi possível acessar o histórico do Nexus. Confira o acesso à pasta local do Mod Butler.") from exc
             self.mods, self.folder, self.game = self.prepare(mods, game, record=True), folder, game
+            self.removal = Removal(self.store, game, folder) if game else None
+            inactive = self.removal.record(mods) if game else set()
             self.id = secrets.token_hex(12)
             cards = []
             for name, mod in mods.items():
                 files = list(mod["files"].values())
-                cards.append(dict(name=name, sha=mod["sha"], version=mod["version"], deps=mod["deps"],
+                cards.append(dict(name=name, retired=mod["sha"] in inactive, sha=mod["sha"], version=mod["version"], deps=mod["deps"],
                                   known=mod["known"], installed=mod["installed"],
                                   notice=notices.get(mod["sha"]),
                                   nexus=mod["nexus"], remote=mod["remote"],
@@ -126,8 +136,28 @@ class Session:
                                   files=[f[0] for f in files], size=sum(f[2] for f in files)))
             self.paths = dict(folder=str(folder), game=str(game or data["game"] or ""))
             return dict(id=self.id, mods=cards, issues=issues, paths=self.paths,
-                        gameReady=bool(game), warning=warning)
+                        gameReady=bool(game), warning=warning, undo=self.removal.latest() if game else None)
         b.require(self.id and data["id"] == self.id, "Verifique as pastas novamente.")
+        if action in ("preview", "remove", "undo"):
+            b.require(self.game and self.removal, "Verifique a pasta do jogo.")
+            if action == "preview":
+                self.preview = None
+                plan = self.removal_plan(data["selection"])
+                token = secrets.token_hex(16)
+                self.preview = token, plan
+                return dict(token=token, names=plan["names"], blockers=plan["blockers"],
+                            preserve=plan["preserve"], remove=[f["path"] for f in plan["remove"]])
+            b.require(data.get("confirm") is True, "Confirme a operação.")
+            if action == "remove":
+                b.require(self.preview and data["token"] == self.preview[0], "Revise a retirada novamente.")
+                _, plan = self.preview
+            self.preview = self.id = None
+            try:
+                if action == "undo":
+                    return dict(count=self.removal.undo(data["token"]))
+                return dict(count=self.removal.execute(plan, lambda: self.removal_plan(plan["names"])))
+            except (OSError, ValueError, sqlite3.Error) as exc:
+                return dict(stopped=str(exc), count=self.removal.completed)
         if action == "associate":
             mod = self.mods[data["name"]]
             info = nexus.lookup(data["url"])

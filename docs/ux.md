@@ -12,6 +12,10 @@ Roteiro reproduzível em tests/ui.mjs no Edge, 1200 × 900. As capturas locais t
 
 O teste preencheu os caminhos diretamente. Não validou o diálogo nativo, leitores de tela, uso real de mods ou remoção.
 
+## Desinstalação e subpastas na v100
+
+No Edge, com instalação fictícia, a aba começa sem seleção. A prévia mostra quais arquivos ficam e impede confirmar quando outro mod precisa da dependência selecionada. Cancelar volta à seleção. Confirmar atualiza os cartões após reler o disco. Desfazer recupera os arquivos. A busca por Extras encontra o ZIP em Extras/UI. Cenários em tests/ui.mjs e tests/test_removal.py.
+
 ## Ajustes concluídos na v091
 
 - [x] No rodapé do cartão de pastas, agrupar **Esquecer pastas** e **Verificar novamente** lado a lado, nessa ordem, no canto inferior direito.
