@@ -5,6 +5,7 @@ import {Card} from '@coss/ui/components/card'
 import {Input} from '@coss/ui/components/input'
 import {Spinner} from '@coss/ui/components/spinner'
 import {Progress,ProgressLabel,ProgressTrack,ProgressIndicator} from '@coss/ui/components/progress'
+import {ScrollArea} from '@coss/ui/components/scroll-area'
 import {Checkbox} from '@coss/ui/components/checkbox'
 import {Tabs,TabsList,TabsTab,TabsPanel} from '@coss/ui/components/tabs'
 import {Box,FolderOpen,Gamepad2,RefreshCw,Search,PackageOpen,FileArchive,Layers3,ShieldCheck,TriangleAlert} from 'lucide-react'
@@ -204,9 +205,10 @@ function App(){
     </Card>:<section className="gridmods">{visible.map(m=>{
       const selected=selection.includes(m.name)
       return <Card key={m.name} className={'mod '+(selected&&install?'selected':'')}>
-        <label className="row"><Box/><strong>{m.name}</strong>{m.version&&<small>v{m.version}</small>}
+        <label className="row"><Box/><strong title={m.name}>{m.name}</strong>{m.version&&<small title={m.version}>v{m.version}</small>}
           {install&&<Checkbox aria-label={m.name} checked={selected} disabled={!editable} onCheckedChange={value=>change(value?[...selection,m.name]:selection.filter(n=>n!==m.name))}/>}</label>
         <p>{m.changed?'Arquivo alterado':m.update?'Versão diferente':m.installed?'Instalado':!scan?.gameReady?'Sem verificação':m.found?'Instalação parcial':'Disponível'}{scan?.gameReady&&<> · {m.found} de {m.files.length} no disco</>}</p>
+        <ScrollArea className="mod-body" role="region" aria-label={"Detalhes de "+m.name}>
         {!!m.provides.length&&<p>Fornece <strong>{m.provides.join(', ')}</strong></p>}
         {m.files.some(f=>/\.(dll|exe|asi)$/i.test(f))&&<p className="warn">Contém código nativo. Confira a origem antes de extrair.</p>}
         {!m.known?<p className="warn">Sem manifesto local. A verificação é parcial.</p>:!Object.keys(m.deps).length&&<p>Sem dependências obrigatórias</p>}
@@ -227,11 +229,12 @@ function App(){
           change(selection.filter(n=>next.mods.some(d=>d.name===n&&d.sha===mods.find(x=>x.name===n)?.sha)))
           setScan(next);setTime(new Date().toLocaleTimeString("pt-BR"))
         }}/>}
-        <details><summary>Arquivos ({m.files.length})</summary>{m.files.map(f=><div key={f}>{f}</div>)}<p>SHA-256 do ZIP</p><code>{m.sha}</code></details>
+        <details className="files"><summary>Arquivos ({m.files.length})</summary><p>ZIP de origem</p><div>{m.name}.zip</div>{m.files.map(f=><div key={f}>{f}</div>)}<p>SHA-256 do ZIP</p><code>{m.sha}</code></details>
+        </ScrollArea>
       </Card>
     })}</section>}
   </>
-  return <><header><div className="wrap row"><span className="logo"><Layers3/></span><b>Mod Butler <small>{__APP_VERSION__}</small></b><span className="game">Cyberpunk 2077</span><span className="local"><ShieldCheck/>Servidor local</span><Button variant="outline" disabled={!!busy||!!reading||associating} onClick={()=>run("Encerrando…",async()=>{await request("close",{});setClosed(true)})}>Encerrar</Button></div></header>
+  return <><ScrollArea className="library-scroll"><header><div className="wrap row"><span className="logo"><Layers3/></span><b>Mod Butler <small>{__APP_VERSION__}</small></b><span className="game">Cyberpunk 2077</span><span className="local"><ShieldCheck/>Servidor local</span><Button variant="outline" disabled={!!busy||!!reading||associating} onClick={()=>run("Encerrando…",async()=>{await request("close",{});setClosed(true)})}>Encerrar</Button></div></header>
     <main className="wrap">
       <Tabs value={tab} onValueChange={v=>{setTab(String(v));search('')}}>
         <div className="bar"><h1>Biblioteca de mods</h1><TabsList aria-label="Operação"><TabsTab value="install">Instalar</TabsTab><TabsTab value="remove">Desinstalar</TabsTab></TabsList></div>
@@ -254,7 +257,7 @@ function App(){
         {install&&output&&<div className="success">ZIP pronto em {output}. {plan?.changes?.length?'Na extração manual, substitua apenas os arquivos listados se não mudaram desde a verificação.':'Na extração manual, pule os arquivos existentes.'} Depois clique em Verificar novamente.</div>}</div>
         <TabsPanel value="install">{panel}</TabsPanel><TabsPanel value="remove">{panel}</TabsPanel>
       </Tabs>
-    </main>
+    </main></ScrollArea>
     <footer><div className="wrap bar">{install?<><div aria-live="polite"><strong>{selection.length} {selection.length===1?'mod selecionado':'mods selecionados'}{hidden?' · '+hidden+' fora do filtro':''}{plan?.count?' · '+plan.count+(plan.count===1?' arquivo':' arquivos'):''}</strong>
       <p id="zip-hint">{blocked||(plan?.changes?.length?'Atualização · Confira a lista de arquivos antes de extrair.':plan?.warnings.some(w=>w.includes("sem declaração"))?'Verificação incompleta. Confira os requisitos não informados.':'O ZIP será salvo junto aos mods. A extração é manual.')}</p></div>
       <div className="row">{!!selection.length&&<Button disabled={!!busy||!!reading||associating} variant="ghost" onClick={()=>change([])}>Limpar seleção</Button>}<Button className="generate" aria-describedby="zip-hint" disabled={!!blocked} onClick={generate}><FileArchive/>Gerar ZIP</Button></div></>:<strong>Somente consulta · Nenhum arquivo será removido</strong>}</div></footer>

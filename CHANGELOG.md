@@ -1,5 +1,9 @@
 # Histórico de versões do Mod Butler
 
+## v071 — 2026-12-29
+
+- A página e os cartões usam barras de rolagem discretas inspiradas no Pila. A biblioteca exibe cartões de tamanho uniforme em duas colunas a partir de 820 px e uma em janelas menores. Os detalhes têm rolagem própria e o nome completo do ZIP fica em Arquivos.
+
 ## v070 — 2026-12-29
 
 - A interface permite gerar o ZIP de uma versão diferente do mesmo mod quando os arquivos no disco correspondem a uma instalação verificada, com proprietário único.

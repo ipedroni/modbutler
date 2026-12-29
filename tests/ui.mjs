@@ -22,10 +22,10 @@ with zipfile.ZipFile(folder/'Compiler 1511.zip','w') as z:
  z.writestr('engine/config/base/scripts.ini',b'fixture')
 with zipfile.ZipFile(folder/'Unknown.zip','w') as z:z.writestr('r6/config/other.toml',b'fixture')
 with zipfile.ZipFile(folder/'RED4ext.zip','w') as z:z.writestr('bin/x64/winmm.dll',b'fixture')
-for name,file in [('Hotkeys','r6/scripts/Hotkeys/keys.reds'),('Input Loader','r6/input/test.xml'),('Neon','archive/pc/mod/neon.archive.xl')]:
+for name,file in [('Hotkeys','r6/scripts/Hotkeys/keys.reds'),('Input Loader','r6/input/test.xml'),('Neon '+('Long title '*10)+'Extra','archive/pc/mod/neon.archive.xl')]:
  p=folder/(name+'.zip')
  with zipfile.ZipFile(p,'w') as z:z.writestr('Cyberpunk 2077/'+file,b'test')
- p.with_suffix('.json').write_text(json.dumps(dict(sha256=hashlib.sha256(p.read_bytes()).hexdigest(),requires={'Input Loader':'*'} if name=='Hotkeys' else {})))`)
+ p.with_suffix('.json').write_text(json.dumps(dict(sha256=hashlib.sha256(p.read_bytes()).hexdigest(),requires={'Input Loader':'*'} if name=='Hotkeys' else ({'Dependency '+str(i):'*' for i in range(8)} if name.startswith('Neon') else {}))))`)
 const fixtureServer=`import runpy,sys
 sys.path.insert(0,'src')
 import nexus,butler,time
@@ -68,6 +68,33 @@ try{
  assert.equal(await page.getByText('Aguardando leitura').count(),0)
  await page.screenshot({path:'tests/results/progress.png'})
  await progress.waitFor({state:'detached'})
+ async function checkGrid(width,columns){
+   await page.setViewportSize({width,height:900})
+   const cards=await page.locator('.mod').evaluateAll(nodes=>nodes.map(n=>{
+     const box=n.getBoundingClientRect(), body=n.querySelector('.mod-body [data-slot=scroll-area-viewport]')
+     return [box.x,box.width,box.height,body.scrollWidth<=body.clientWidth+1]
+   }))
+   assert.equal(cards.length,4)
+   assert.equal(new Set(cards.map(c=>c[0])).size,columns)
+   assert.equal(new Set(cards.map(c=>c[1])).size,1)
+   assert.equal(new Set(cards.map(c=>c[2])).size,1)
+   assert(cards.every(c=>c[3]))
+ }
+ await checkGrid(390,1)
+ await checkGrid(820,2)
+ await checkGrid(1200,2)
+ const longCard=page.locator('.mod').filter({hasText:'Neon Long title'})
+ await longCard.getByText(/^Arquivos /).click()
+ await longCard.getByText('ZIP de origem').scrollIntoViewIfNeeded()
+ await checkGrid(1200,2)
+ await longCard.getByText(/^Arquivos /).click()
+ const scroll=longCard.locator('[data-slot=scroll-area-viewport]')
+ await scroll.evaluate(node=>node.scrollTop=node.scrollHeight)
+ assert(await scroll.evaluate(node=>node.scrollTop>0))
+ const thumb=longCard.locator('[data-orientation=vertical]>[data-slot=scroll-area-thumb]')
+ await thumb.waitFor()
+ assert.equal(await thumb.evaluate(node=>getComputedStyle(node).width),'5px')
+ await page.locator('.library-scroll > [data-slot=scroll-area-viewport]').evaluate(node=>node.scrollTop=0)
  await page.getByText(/Fora da seleção/).click()
  await page.getByText(/winmm.dll/).waitFor()
  await page.getByText('Ver caminhos e motivos').click()
