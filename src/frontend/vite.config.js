@@ -2,7 +2,7 @@ import tailwind from '@tailwindcss/vite'
 import {fileURLToPath} from 'node:url'
 import {readFileSync} from 'node:fs'
 
-const history = readFileSync(new URL('./CHANGELOG.md', import.meta.url), 'utf8')
+const history = readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8')
 const version = history.match(/^## (v[0-9]{3}) — [0-9]{4}-[0-9]{2}-[0-9]{2}$/m)?.[1]
 if (!version) throw Error('Confira a versão no CHANGELOG.md')
 

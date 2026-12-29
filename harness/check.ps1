@@ -3,8 +3,14 @@ $root = Split-Path $PSScriptRoot -Parent
 Push-Location $root
 try {
     $constitution = Get-Content CONSTITUTION.md -Raw
-    $paths = [regex]::Matches($constitution, '(?m)^- `([^`]+)` ')
-    if ($paths.Count -lt 13) { throw 'Lista constitucional incompleta' }
+    $section = [regex]::Match($constitution, '(?ms)^## Estrutura obrigatória\r?\n(.*?)^## ')
+    $paths = [regex]::Matches($section.Groups[1].Value, '(?m)^- `([^`]+)` ')
+    if (!$paths.Count) { throw 'Lista constitucional ausente' }
+    $allowed = @('.git') + @($paths | ForEach-Object { $_.Groups[1].Value.Split('/')[0] })
+    $unexpected = @(Get-ChildItem -LiteralPath $root -Force | Where-Object { $_.Name -cnotin $allowed })
+    if ($unexpected.Count) {
+        throw "Itens fora da estrutura na raiz: $($unexpected.Name -join ', '). Consulte CONSTITUTION.md."
+    }
     foreach ($entry in $paths) {
         $path = $entry.Groups[1].Value
         $type = if ($path.EndsWith('/')) { 'Container' } else { 'Leaf' }

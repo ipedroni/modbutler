@@ -1,6 +1,6 @@
 # Revisão inicial da interface no Windows
 
-Roteiro reproduzível em tests/ui.mjs no Edge, 1200 × 900. As capturas locais dist/selection.png e dist/check.png são regeneradas pelo teste. Revisão focada nas duas telas e na redação em português. A auditoria completa e os fluxos de recuperação continuam pendentes.
+Roteiro reproduzível em tests/ui.mjs no Edge, 1200 × 900. As capturas locais tests/results/selection.png e tests/results/check.png são regeneradas pelo teste. Revisão focada nas duas telas e na redação em português. A auditoria completa e os fluxos de recuperação continuam pendentes.
 
 | Referência | Observação | Gravidade e decisão |
 |---|---|---|

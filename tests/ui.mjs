@@ -1,4 +1,5 @@
-import {chromium} from 'playwright'
+import {createRequire} from 'node:module'
+const {chromium}=createRequire(new URL('../src/frontend/package.json', import.meta.url))('playwright')
 import assert from 'node:assert/strict'
 import {spawn,execFileSync} from 'node:child_process'
 import {once} from 'node:events'
@@ -42,7 +43,7 @@ try{
  assert(await button('Gerar ZIP').isDisabled())
  await button('Selecionar Input Loader').click()
  await page.locator('footer strong').filter({hasText:'2 arquivo'}).waitFor()
- await page.screenshot({path:'dist/selection.png'})
+ await page.screenshot({path:'tests/results/selection.png'})
  await button('Gerar ZIP').click()
  await page.getByText(/ZIP pronto/).waitFor()
  assert(readdirSync(resolve(root,'Mods')).some(n=>n.startsWith('mod-butler-')))
@@ -58,7 +59,7 @@ with zipfile.ZipFile(next((root/'Mods').glob('mod-butler-*.zip'))) as z:
  await page.getByText(/Somente consulta/).waitFor()
  assert.equal(await page.locator('.mod').count(),2)
  await page.getByRole('tab',{name:'Desinstalar',selected:true}).waitFor()
- await page.screenshot({path:'dist/check.png',animations:'disabled'})
+ await page.screenshot({path:'tests/results/check.png',animations:'disabled'})
  console.log('OK: seleção, bloqueio, ZIP, verificação e consulta')
 } finally {
  await browser?.close()

@@ -11,7 +11,7 @@ files += ['components/' + name + '.tsx' for name in
           'button card input tabs checkbox spinner segmented-control'.split()]
 with zipfile.ZipFile(source) as z:
     for file in files:
-        target = root / 'vendor' / file
+        target = root / 'src/frontend/vendor' / file
         target.parent.mkdir(parents=True, exist_ok=True)
         prefix = 'ui-main/' if file == 'LICENSE' else 'ui-main/packages/ui/src/'
         target.write_bytes(z.read(prefix + file))

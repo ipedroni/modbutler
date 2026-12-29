@@ -9,8 +9,8 @@ if not exist "%PY%" (
 )
 echo Mod Butler - mantenha esta janela aberta enquanto usa o aplicativo.
 echo Para encerrar, feche esta janela.
-if not exist "dist\index.html" (
-    powershell.exe -NoProfile -File ".\iniciar.ps1"
+if not exist "src\frontend\dist\index.html" (
+    powershell.exe -NoProfile -File ".\harness\iniciar.ps1"
 ) else (
     if /i "%~1"=="--no-browser" (
         "%PY%" -I -B src\gui.py --no-browser

@@ -5,7 +5,7 @@ Resolva os caminhos a partir da raiz do projeto. Para cada nova escolha registre
 | Item | Decisão e motivo |
 |---|---|
 | Git e PowerShell 7.2+ | Usar as ferramentas instaladas para versionamento e manutenção, sem distribuir binários. |
-| sync-rules.ps1 | Reutilizar a fonte de ../../../maintenance. A cópia local determina o destino pelo diretório pai. Compare antes de atualizar. |
+| sync-rules.ps1 | Reutilizar a fonte de ../../../maintenance. A cópia local determina o destino pelo diretório pai. A adaptação local guarda a cópia anterior em maintenance/backups/. Preserve essa diferença ao atualizar. |
 | harness/check.ps1 | Local por validar o contrato deste projeto. Reavaliar o validador como asset se outros projetos adotarem o formato. |
 | coss ui | Reutilizar ../../../assets/shared/design-systems/coss-ui/coss-ui-main.zip. Consultar apps/ui e packages/ui. |
 | Revisão de UX e texto | Usar ~/.codex/skills/ux-audit/SKILL.md e ../../../assets/published/skills/linguagem-simples/SKILL.md. Revisão inicial em docs/ux.md. |

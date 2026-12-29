@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import butler as b
 
-DIST = Path(__file__).resolve().parents[1] / "dist"
+DIST = Path(__file__).resolve().parent / "frontend" / "dist"
 TOKEN = secrets.token_urlsafe(32)
 
 

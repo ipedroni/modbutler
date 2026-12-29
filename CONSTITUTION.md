@@ -4,7 +4,7 @@ Aplicativo local para Windows em português do Brasil. Esta é a fonte das regra
 
 ## Estrutura obrigatória
 
-Cada caminho abaixo faz parte da base. Para mover ou retirar um deles, registre a justificativa, atualize esta lista e valide o harness na mesma mudança. Novos módulos podem crescer dentro das pastas existentes.
+A lista abaixo define os caminhos obrigatórios e autoriza apenas seus primeiros segmentos na raiz, além dos metadados locais .git. A reorganização da v011 separa as ferramentas do frontend, os artefatos gerados e o material histórico dos arquivos usados para abrir e manter o aplicativo. Para mover ou retirar um deles, registre a justificativa, atualize esta lista e valide o harness na mesma mudança. Novos módulos podem crescer dentro das pastas existentes.
 
 - `CONSTITUTION.md` mantém as decisões permanentes.
 - `AGENTS.md` recebe as regras publicadas para este projeto.
@@ -17,8 +17,25 @@ Cada caminho abaixo faz parte da base. Para mover ou retirar um deles, registre 
 - `docs/stack.md` registra a avaliação de compartilhamento.
 - `src/` contém o código do aplicativo.
 - `tests/README.md` define os cenários de aceite.
-- `CP77-HANDOFF.md` preserva o handoff original.
-- `CP77-PROMPT-INICIAL.txt` preserva o prompt inicial.
+- `docs/history/CP77-HANDOFF.md` preserva o handoff original.
+- `docs/history/CP77-PROMPT-INICIAL.txt` preserva o prompt inicial.
+
+- `.gitignore` exclui dependências, resultados, cópias geradas e backups de manutenção.
+- `Abrir Mod Butler.cmd` inicia o aplicativo com dois cliques.
+- `harness/iniciar.ps1` prepara e inicia a interface.
+- `harness/coss.py` importa os componentes da biblioteca compartilhada.
+- `tests/ui.mjs` testa a interface e grava capturas em tests/results/.
+- `tests/test_structure.py` testa o bloqueio de itens inesperados na raiz.
+- `tests/test_butler.py` testa o núcleo.
+- `src/frontend/index.html` é a entrada do Vite.
+- `src/frontend/package.json` registra as dependências da interface.
+- `src/frontend/package-lock.json` fixa as versões instaladas.
+- `src/frontend/tsconfig.json` configura o TypeScript.
+- `src/frontend/vite.config.js` configura o build.
+- `src/frontend/src/main.tsx` inicia a interface React.
+- `src/frontend/src/style.css` contém os estilos do aplicativo.
+
+Execute npm em src/frontend/ ou use o parâmetro --prefix para essa pasta. Mantenha node_modules, dist e vendor dentro dela. O sincronizador local guarda backups em maintenance/backups/. Arquivos e pastas inesperados na raiz, inclusive ocultos ou ignorados pelo Git, devem interromper a validação com seus nomes. Preserve-os até identificar sua finalidade.
 
 ## Versionamento e nomenclatura
 

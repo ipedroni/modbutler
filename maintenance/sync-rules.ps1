@@ -99,7 +99,14 @@ foreach ($nome in $alvos.Keys) {
     $temp = "$path.$([guid]::NewGuid()).tmp"
     try {
         [IO.File]::WriteAllText($temp, $depois, $utf8)
-        if ($existe) { [IO.File]::Replace($temp, $path, "$path.bak") }
+        if ($existe) {
+            $backup = "$path.bak"
+            if ($nome -eq "project") {
+                $dir = [IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot "backups"))
+                $backup = Join-Path $dir.FullName "AGENTS.md.bak"
+            }
+            [IO.File]::Replace($temp, $path, $backup)
+        }
         else { [IO.File]::Move($temp, $path) }
     } finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
     Write-Output '  Aplicado.'

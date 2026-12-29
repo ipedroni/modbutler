@@ -1,4 +1,5 @@
-AGENTS.md.bak
+/maintenance/backups/
+/tests/results/
 node_modules/
 dist/
 vendor/

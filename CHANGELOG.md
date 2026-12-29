@@ -1,5 +1,11 @@
 # Histórico de versões do Mod Butler
 
+## v011 — 2026-12-29
+
+- A raiz mantém o inicializador e os documentos principais. O frontend, suas dependências e o build ficam em `src/frontend/`. O material histórico foi preservado em `docs/history/`.
+- O harness verifica os caminhos autorizados e aponta itens inesperados sem removê-los. As capturas dos testes e os backups de regras ficam nas pastas de cada ferramenta.
+- A abertura por dois cliques e os formatos de mods permanecem iguais. Continuam valendo as limitações da v010.
+
 ## v010 — 2026-12-29
 
 Primeira versão de desenvolvimento para Windows. Use apenas uma instalação fictícia e ZIPs de teste.

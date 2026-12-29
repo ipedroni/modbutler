@@ -6,7 +6,7 @@ Comece pela [constituição](CONSTITUTION.md). A interface abre no navegador e c
 
 ## Abrir a interface
 
-Dê dois cliques em **Abrir Mod Butler.cmd**. O navegador abre automaticamente. Deixe a janela do Mod Butler aberta enquanto usa o aplicativo. Feche essa janela para encerrar. Para reconstruir após alterações, use `pwsh -File ./iniciar.ps1 -Build`. A primeira compilação instala dependências do npm se necessário e importa a cópia local da coss ui pelo hash definido em harness/coss.py.
+Dê dois cliques em **Abrir Mod Butler.cmd**. O navegador abre automaticamente. Deixe a janela do Mod Butler aberta enquanto usa o aplicativo. Feche essa janela para encerrar. Para reconstruir após alterações, use `pwsh -File ./harness/iniciar.ps1 -Build`. A primeira compilação instala dependências do npm se necessário e importa a cópia local da coss ui pelo hash definido em harness/coss.py.
 
 1. Escolha a pasta dos ZIPs e a raiz do jogo fictício ou cole os caminhos e clique em **Ler ZIPs**.
 2. Selecione os mods. Abra **Arquivos** para consultar os caminhos e o SHA-256 do ZIP. Confira as dependências e os avisos.
@@ -14,6 +14,12 @@ Dê dois cliques em **Abrir Mod Butler.cmd**. O navegador abre automaticamente. 
 4. Clique em **Verificar novamente** e consulte **Desinstalar** para conferir a presença dos arquivos. A retirada está desativada.
 
 Para testar o fluxo após o build, rode `../../../assets/shared/nodejs/24/node.exe tests/ui.mjs` com o Microsoft Edge instalado.
+
+## Organização e validação
+
+A [constituição](CONSTITUTION.md) define os itens permitidos na raiz. O código Python fica em `src/`. A entrada HTML, o código React, as configurações e os arquivos gerados pelo frontend ficam em `src/frontend/`. Use `pwsh -File ./harness/iniciar.ps1 -BuildOnly` para reconstruir sem abrir o aplicativo. Evite rodar npm diretamente na raiz.
+
+Execute `pwsh -File ./harness/check.ps1` para conferir a estrutura e `../../../assets/shared/python/3.13/python.exe -I -B tests/test_structure.py` para simular arquivos fora do lugar. As capturas do Edge ficam em `tests/results/`. Os backups históricos ficam em `docs/history/`.
 
 ## Manutenção local
 
