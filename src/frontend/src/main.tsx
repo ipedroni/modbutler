@@ -14,10 +14,10 @@ import './style.css'
 declare const __APP_VERSION__: string
 
 type Nexus={id:string;name:string;url:string;partial:boolean;rows:{name:string;id:string|null;notes:string|null;enforce:boolean}[]}
-type Mod = {name:string;notice:"missing"|"offline"|null;nexus:Nexus|null;remote:Record<string,string>;provides:string[];options:Record<string,string[]>;evidence:Record<string,string>;sha:string;version:string|null;deps:Record<string,string>;known:boolean;installed:boolean;changed:boolean;found:number;files:string[];size:number}
+type Mod = {name:string;update:boolean;notice:"missing"|"offline"|null;nexus:Nexus|null;remote:Record<string,string>;provides:string[];options:Record<string,string[]>;evidence:Record<string,string>;sha:string;version:string|null;deps:Record<string,string>;known:boolean;installed:boolean;changed:boolean;found:number;files:string[];size:number}
 type Paths = {folder:string;game:string}
 type Scan = {id:string;paths:Paths;gameReady:boolean;warning:string;mods:Mod[];issues:{name:string;reason:string}[]}
-type Plan = {count:number;warnings:string[];error?:string}
+type Plan = {changes?:{path:string;mod:string}[];count:number;warnings:string[];error?:string}
 type Reading={stage:'zip'|'check'|'nexus'|'cache';done:number;total:number;name:string}
 type Notify=(reading:Reading)=>void
 
@@ -206,7 +206,7 @@ function App(){
       return <Card key={m.name} className={'mod '+(selected&&install?'selected':'')}>
         <label className="row"><Box/><strong>{m.name}</strong>{m.version&&<small>v{m.version}</small>}
           {install&&<Checkbox aria-label={m.name} checked={selected} disabled={!editable} onCheckedChange={value=>change(value?[...selection,m.name]:selection.filter(n=>n!==m.name))}/>}</label>
-        <p>{m.changed?'Arquivo alterado':m.installed?'Instalado':!scan?.gameReady?'Sem verificação':m.found?'Instalação parcial':'Disponível'}{scan?.gameReady&&<> · {m.found} de {m.files.length} no disco</>}</p>
+        <p>{m.changed?'Arquivo alterado':m.update?'Versão diferente':m.installed?'Instalado':!scan?.gameReady?'Sem verificação':m.found?'Instalação parcial':'Disponível'}{scan?.gameReady&&<> · {m.found} de {m.files.length} no disco</>}</p>
         {!!m.provides.length&&<p>Fornece <strong>{m.provides.join(', ')}</strong></p>}
         {m.files.some(f=>/\.(dll|exe|asi)$/i.test(f))&&<p className="warn">Contém código nativo. Confira a origem antes de extrair.</p>}
         {!m.known?<p className="warn">Sem manifesto local. A verificação é parcial.</p>:!Object.keys(m.deps).length&&<p>Sem dependências obrigatórias</p>}
@@ -246,12 +246,17 @@ function App(){
           {(paths.folder||paths.game)&&<Button variant="ghost" disabled={!!busy||!!reading||associating} onClick={forget}>Esquecer pastas</Button>}<Button variant="ghost" disabled={!paths.folder||!!busy||!!reading||associating} onClick={()=>run('Lendo ZIPs e consultando o Nexus…',()=>read(paths))}><RefreshCw/>{scan?'Verificar novamente':'Ler ZIPs'}</Button></div>
         </Card>
         <div aria-live="polite">{reading?<ReadingProgress reading={reading}/>:busy?<p>{busy}</p>:status&&<div className="alert"><TriangleAlert/>{status}</div>}
-        {install&&output&&<div className="success">ZIP pronto em {output}. Extraia manualmente, pule os arquivos existentes e clique em Verificar novamente.</div>}</div>
+        {install&&!!plan?.changes?.length&&<Card className="reading">
+          <strong>Atualização · Arquivos que mudam na extração ({plan.changes.length})</strong>
+          <p>Confira a versão selecionada. O ZIP pode conter uma versão mais antiga. Faça uma cópia dos arquivos abaixo antes de substituí-los.</p>
+          <ul style={{maxHeight:160,overflow:'auto',overflowWrap:'anywhere'}}>{plan.changes.map(c=><li key={c.path}>{c.mod} · {c.path}</li>)}</ul>
+        </Card>}
+        {install&&output&&<div className="success">ZIP pronto em {output}. {plan?.changes?.length?'Na extração manual, substitua apenas os arquivos listados se não mudaram desde a verificação.':'Na extração manual, pule os arquivos existentes.'} Depois clique em Verificar novamente.</div>}</div>
         <TabsPanel value="install">{panel}</TabsPanel><TabsPanel value="remove">{panel}</TabsPanel>
       </Tabs>
     </main>
     <footer><div className="wrap bar">{install?<><div aria-live="polite"><strong>{selection.length} {selection.length===1?'mod selecionado':'mods selecionados'}{hidden?' · '+hidden+' fora do filtro':''}{plan?.count?' · '+plan.count+(plan.count===1?' arquivo':' arquivos'):''}</strong>
-      <p id="zip-hint">{blocked||(plan?.warnings.some(w=>w.includes("sem declaração"))?'Verificação incompleta. Confira os requisitos não informados.':'O ZIP será salvo junto aos mods. A extração é manual.')}</p></div>
+      <p id="zip-hint">{blocked||(plan?.changes?.length?'Atualização · Confira a lista de arquivos antes de extrair.':plan?.warnings.some(w=>w.includes("sem declaração"))?'Verificação incompleta. Confira os requisitos não informados.':'O ZIP será salvo junto aos mods. A extração é manual.')}</p></div>
       <div className="row">{!!selection.length&&<Button disabled={!!busy||!!reading||associating} variant="ghost" onClick={()=>change([])}>Limpar seleção</Button>}<Button className="generate" aria-describedby="zip-hint" disabled={!!blocked} onClick={generate}><FileArchive/>Gerar ZIP</Button></div></>:<strong>Somente consulta · Nenhum arquivo será removido</strong>}</div></footer>
   </>
 }

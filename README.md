@@ -22,6 +22,7 @@ Na primeira leitura válida de ZIPs pela interface, o Mod Butler cria a pasta `%
 | Tabela | Conteúdo |
 |---|---|
 | folders | Últimos caminhos válidos dos ZIPs e do jogo. A pasta do jogo pode ficar em branco. |
+| verified_files | Instalação, hash do pacote, ID do mod, caminhos, tamanhos e SHA-256 verificados. Os registros são independentes das preferências de pastas. |
 | associations | Associações por SHA-256, dados públicos do Nexus, requisitos e horário da consulta. |
 
 A cada abertura, a interface recupera os caminhos e lê os arquivos novamente. A seleção começa vazia. Nenhum ZIP é gerado automaticamente. Se uma unidade estiver desconectada, reconecte-a e clique em **Verificar novamente**. Sem acesso ao jogo, você ainda pode consultar os ZIPs.
@@ -104,6 +105,14 @@ Mantenha os ZIPs das ferramentas junto aos mods. A biblioteca identifica os conj
 
 O manifesto também aceita CET, Cyber Engine Tweaks, RED4ext e redscript como identificadores. Uma versão exata precisa constar no manifesto vinculado ao ZIP da ferramenta. As regras estruturais se somam aos requisitos declarados. Outras dependências podem exigir um manifesto. O aplicativo aceita apenas caminhos auxiliares previstos e bloqueia o pacote inteiro se houver entradas incompatíveis. Verifique a procedência dos binários antes de qualquer extração.
 
+### Atualizar um mod
+
+Na interface, verifique a instalação com o ZIP da versão atual disponível antes de descartá-lo. Se já trocou o ZIP sem verificar a versão antiga, coloque o pacote antigo ao lado do novo e clique em **Verificar novamente**. Selecione apenas a versão desejada.
+
+Para um arquivo diferente, a interface compara o conteúdo no disco com o histórico daquela instalação. Exige o mesmo caminho, tamanho e SHA-256 da versão verificada e um único proprietário identificado pelo mesmo ID do mod. A ferramenta não determina qual versão é mais recente. A prévia lista os arquivos que mudam e a geração não escreve no jogo. Confira as versões e faça backup antes de substituir manualmente apenas os itens listados. Arquivos antigos ausentes no novo ZIP permanecem no disco. Depois da extração, verifique novamente.
+
+O terminal sem interface não consulta o histórico e continua bloqueando arquivos diferentes. Arquivos modificados sem comprovação, compartilhados ou de origem incerta permanecem protegidos.
+
 ### Como acompanhar a leitura
 
 A primeira barra conta os ZIPs examinados, inclusive os rejeitados. A segunda conta os mods aceitos e mostra a origem da verificação. O percentual de cada etapa mede itens concluídos. Um arquivo grande pode demorar mais que os demais. A segunda etapa também inclui a análise local de mods sem ID do Nexus.
@@ -141,4 +150,4 @@ O reconhecimento estrutural permite incluir plugins novos no ZIP. Não comprova 
 
 Aceita pacotes mistos e remove uma pasta externa única quando os destinos internos correspondem aos formatos aceitos. Um arquivo incompatível impede a inclusão do pacote inteiro. Não execute scripts de origem desconhecida. O programa não executa os scripts nem confirma que o jogo os carregou. A validação de caminhos não detecta todas as variantes opcionais. Confira o conteúdo antes da extração.
 
-O limite é de 4.096 entradas, 2 GiB descompactados e expansão de até 200 vezes por arquivo. O prefixo mod-butler- é reservado para saídas. São aceitos os arquivos de licença previstos nas pastas de scripts e plugins, acu_rs.dll na pasta do ACU e scc_lib.dll no pacote do redscript. Arquivos .toml em r6/config/redsUserHints/ podem ter zero bytes. Arquivos .xl podem ser vazios e têm uma tolerância acumulada de 16 MiB acima da razão de compressão por ZIP. Arquivos isolados das três ferramentas ficam fora da seleção. O aplicativo não autentica plugins nativos. Confira a origem antes de extrair. Não há inventário oficial completo, garantia contra alterações simultâneas, histórico ou desinstalação. Não use na instalação real.
+O limite é de 4.096 entradas, 2 GiB descompactados e expansão de até 200 vezes por arquivo. O prefixo mod-butler- é reservado para saídas. São aceitos os arquivos de licença previstos nas pastas de scripts e plugins, acu_rs.dll na pasta do ACU e scc_lib.dll no pacote do redscript. Arquivos .toml em r6/config/redsUserHints/ podem ter zero bytes. Arquivos .xl podem ser vazios e têm uma tolerância acumulada de 16 MiB acima da razão de compressão por ZIP. Arquivos isolados das três ferramentas ficam fora da seleção. O aplicativo não autentica plugins nativos. Confira a origem antes de extrair. Não há inventário oficial completo, garantia contra alterações simultâneas, histórico completo de operações ou desinstalação. Não use na instalação real.

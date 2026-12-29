@@ -136,6 +136,11 @@ def compatible(name, mod, info):
                 (min(len(label), len(title)) >= 4 and (title in label or label in title))))
 
 
+def identity(mod):
+    ids = set(mod.get("ids", []))
+    return next(iter(ids)) if len(ids) == 1 else ""
+
+
 class Associations:
     def __init__(self, path):
         self.path = path
@@ -146,6 +151,28 @@ class Associations:
         db.execute("""CREATE TABLE IF NOT EXISTS associations(
                    sha TEXT PRIMARY KEY, info TEXT NOT NULL, updated INTEGER NOT NULL)""")
         return db
+
+    def verified_files(self, root, mods, record):
+        # Conserva as provas por instalação mesmo se o ZIP antigo sair da biblioteca.
+        with closing(self.connect()) as db, db:
+            db.execute("""CREATE TABLE IF NOT EXISTS verified_files(
+                root TEXT NOT NULL, archive TEXT NOT NULL, owner TEXT NOT NULL,
+                path TEXT NOT NULL, size INTEGER NOT NULL, digest TEXT NOT NULL,
+                PRIMARY KEY(root, archive, path))""")
+            if record:
+                for mod in mods.values():
+                    if not mod["installed"]:
+                        continue
+                    owner = identity(mod)
+                    db.execute("DELETE FROM verified_files WHERE root=? AND archive=?", (root, mod["sha"]))
+                    db.executemany("INSERT INTO verified_files VALUES(?,?,?,?,?,?)",
+                        ((root, mod["sha"], owner, key, entry[2], entry[3])
+                         for key, entry in mod["files"].items()))
+            result = {}
+            for path, size, digest, owner in db.execute(
+                    "SELECT path,size,digest,owner FROM verified_files WHERE root=?", (root,)):
+                result.setdefault((path, size, digest), set()).add(owner)
+            return result
 
     def folders(self):
         if not self.path.exists():

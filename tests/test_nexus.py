@@ -113,6 +113,42 @@ class Nexus(unittest.TestCase):
         with closing(sqlite3.connect(db)) as conn:
             self.assertEqual(conn.execute("SELECT count(*) FROM associations").fetchone()[0], 1)
 
+    def test_verified_update(self):
+        db = self.root / "history.sqlite3"
+        dest = self.game / "archive/pc/mod/demo.archive"
+        dest.parent.mkdir(parents=True)
+        dest.write_bytes(b"old")
+        paths = dict(folder=self.folder, game=self.game)
+
+        def add_version(label, content, number):
+            path = self.add(label, files={"archive/pc/mod/demo.archive": content})
+            nexus.Associations(db).save(gui.b.file_hash(path), dict(id=number, name="Demo",
+                url=nexus.BASE + number, rows=[], partial=False))
+            return path
+
+        old = add_version("Old", b"old", "444")
+        add_version("New", b"new", "444")
+        session = gui.Session(db)
+        scan = session.call("scan", paths)
+        plan = session.call("plan", dict(id=scan["id"], selection=["New"]))
+        self.assertEqual(plan["changes"], [dict(path="archive/pc/mod/demo.archive", mod="New")])
+        old.unlink()
+        session = gui.Session(db)
+        scan = session.call("scan", paths)
+        data = dict(id=scan["id"], selection=["New"])
+        output = session.call("generate", data)
+        with ZipFile(output["output"]) as bundle:
+            self.assertEqual(bundle.read("archive/pc/mod/demo.archive"), b"new")
+        self.assertEqual(dest.read_bytes(), b"old")
+        dest.write_bytes(b"mod")
+        with self.assertRaises(ValueError):
+            session.call("generate", data)
+        dest.write_bytes(b"old")
+        add_version("Other", b"old", "555")
+        scan = session.call("scan", paths)
+        with self.assertRaises(ValueError):
+            session.call("plan", dict(id=scan["id"], selection=["New"]))
+
     def test_session(self):
         self.add("Demo")
         self.add("Library")

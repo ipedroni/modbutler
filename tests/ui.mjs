@@ -116,6 +116,17 @@ with zipfile.ZipFile(next((root/'Mods').glob('mod-butler-*.zip'))) as z:
  assert.equal(await page.locator('.mod').count(),3)
  await page.getByRole('tab',{name:'Desinstalar',selected:true}).waitFor()
  await page.screenshot({path:'tests/results/check.png',animations:'disabled'})
+ await page.getByRole('tab',{name:'Instalar',exact:true}).click()
+ run(`import sys,zipfile
+from pathlib import Path
+with zipfile.ZipFile(Path(sys.argv[1])/'Mods/Compiler 1511.zip','w') as z:
+ z.writestr('engine/tools/scc.exe',b'updated')
+ z.writestr('engine/config/base/scripts.ini',b'fixture')`)
+ await button('Verificar novamente').click()
+ await page.getByText(/Versão diferente/).waitFor()
+ await page.getByRole('checkbox',{name:'Compiler 1511'}).click()
+ await page.getByText(/Arquivos que mudam/).waitFor()
+ assert(await button('Gerar ZIP').isEnabled())
  await button('Esquecer pastas').click()
  await page.waitForFunction(()=>document.querySelector('#folder').value==='')
  await page.reload()

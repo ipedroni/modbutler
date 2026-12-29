@@ -1,5 +1,11 @@
 # Histórico de versões do Mod Butler
 
+## v070 — 2026-12-29
+
+- A interface permite gerar o ZIP de uma versão diferente do mesmo mod quando os arquivos no disco correspondem a uma instalação verificada, com proprietário único.
+- A prévia mostra quais arquivos mudam. A geração revalida o disco e preserva os arquivos do jogo. A extração continua manual.
+- O banco local guarda as evidências por instalação a partir desta versão. Na primeira atualização, pode ser necessário disponibilizar o ZIP antigo.
+
 ## v062 — 2026-12-29
 
 - O botão Gerar ZIP fica cinza e desativado enquanto a seleção não estiver pronta. O rodapé explica o motivo. As mensagens de conflito identificam o caminho exato.

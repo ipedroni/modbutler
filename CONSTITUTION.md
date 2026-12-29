@@ -112,7 +112,8 @@ Mantenha Instalar e Desinstalar em abas separadas. Bloqueie a retirada que quebr
 | Mesmo caminho e conteúdo entre mods | Incluir uma vez e registrar todos os donos | Manter enquanto houver outro dono ativo |
 | Mesmo caminho e conteúdo diferente | Bloquear e nomear os dois pacotes | Preservar se a propriedade for incerta |
 | Arquivo já idêntico no destino e comprovadamente de mod | Incluir uma vez no ZIP completo e orientar a pular o arquivo existente na extração | Revalidar conteúdo e propriedade |
-| Arquivo no destino diferente do esperado | Bloquear a sobrescrita | Preservar e mostrar “Arquivo alterado” |
+| Versão diferente do mesmo mod com arquivo verificado e proprietário único | Gerar ZIP com prévia dos caminhos que mudam. Revalidar no disco e deixar a extração para a pessoa | Manter exigências de origem e conteúdo |
+| Arquivo diferente sem prova da versão anterior ou compartilhado | Bloquear a substituição | Preservar e mostrar “Arquivo alterado” |
 | Arquivo original do jogo ou origem incerta | Bloquear o pacote afetado e explicar | Preservar sempre |
 | Arquivo ausente | Incluir se o destino for permitido | Ignorar sem erro |
 | ZIP de origem ausente ou alterado | Pedir pacote válido | Bloquear os itens sem prova verificável |

@@ -366,7 +366,8 @@ def plan(mods, selection, report=print):
     entries = {}
     for owner in selection:
         for key, entry in mods[owner]["files"].items():
-            require(entry[4] is not False, f"Já existe um arquivo diferente no disco no mesmo caminho de {owner}: {entry[0]}. Confira se é uma atualização.")
+            require(entry[4] is not False or key in mods[owner].get("updates", {}),
+                    f"Arquivo diferente no disco: {entry[0]}. Não foi possível confirmar a origem exclusiva. Confira o ZIP instalado e a página do Nexus.")
             if key in entries:
                 previous, owners = entries[key]
                 require(previous[2:4] == entry[2:4],

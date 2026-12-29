@@ -38,6 +38,31 @@ class Session:
         self.store = nexus.Associations(database or Path(os.environ["LOCALAPPDATA"]) / "Mod Butler" / "nexus.sqlite3")
         self.id = None
 
+    def prepare(self, mods, game, record=False):
+        nexus.enrich(mods, self.confirmed)
+        if not game:
+            return mods
+        previous = self.store.verified_files(os.path.normcase(str(game.resolve())), mods, record)
+        for mod in mods.values():
+            for key, entry in mod["files"].items():
+                if entry[4] is True:
+                    previous.setdefault((key, entry[2], entry[3]), set()).add(nexus.identity(mod))
+        for mod in mods.values():
+            owner = nexus.identity(mod)
+            mod["updates"] = {}
+            if not owner:
+                continue
+            for key, entry in mod["files"].items():
+                if entry[4] is not False:
+                    continue
+                dest = b.local(game / entry[0])
+                if not dest.is_file() or dest.stat().st_nlink != 1:
+                    continue
+                fingerprint = (key, dest.stat().st_size, b.file_hash(dest))
+                if previous.get(fingerprint) == {owner}:
+                    mod["updates"][key] = fingerprint
+        return mods
+
     def call(self, action, data, progress=None):
         if action in ("folders", "forget"):
             database = b.local(self.store.path, missing=True)
@@ -83,7 +108,7 @@ class Session:
                     self.store.save_folders(folder, game)
             except (OSError, sqlite3.Error, json.JSONDecodeError) as exc:
                 raise ValueError("Não foi possível acessar o histórico do Nexus. Confira o acesso à pasta local do Mod Butler.") from exc
-            self.mods, self.folder, self.game = nexus.enrich(mods, self.confirmed), folder, game
+            self.mods, self.folder, self.game = self.prepare(mods, game, record=True), folder, game
             self.id = secrets.token_hex(12)
             cards = []
             for name, mod in mods.items():
@@ -95,7 +120,8 @@ class Session:
                                   provides=mod["provides"], evidence=mod["evidence"],
                                   options={dep: list(b.candidates(mods, dep, version))
                                            for dep, version in mod["deps"].items()},
-                                  changed=any(f[4] is False for f in files),
+                                  changed=any(f[4] is False for k,f in mod["files"].items() if k not in mod.get("updates", {})),
+                                  update=bool(mod.get("updates")),
                                   found=sum(f[4] is not None for f in files),
                                   files=[f[0] for f in files], size=sum(f[2] for f in files)))
             self.paths = dict(folder=str(folder), game=str(game or data["game"] or ""))
@@ -113,11 +139,13 @@ class Session:
         warnings = []
         entries = b.plan(self.mods, selection, warnings.append)
         if action == "plan":
-            return dict(count=len(entries), warnings=warnings)
+            changes = [dict(path=entry[0], mod=owners[0]) for entry, owners in entries.values()
+                       if entry[4] is False]
+            return dict(count=len(entries), warnings=warnings, changes=changes)
         b.require(action == "generate" and self.game, "Escolha a pasta do jogo.")
         output = self.folder / datetime.now().strftime("mod-butler-%Y%m%d-%H%M%S.zip")
         b.generate(self.folder, self.game, selection, output, self.mods,
-                   enrich=lambda mods: nexus.enrich(mods, self.confirmed))
+                   enrich=lambda mods: self.prepare(mods, self.game))
         return {"output": str(output)}
 
 
