@@ -1,3 +1,4 @@
+param([switch]$CheckWrite)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Push-Location $root
@@ -15,6 +16,23 @@ try {
         $path = $entry.Groups[1].Value
         $type = if ($path.EndsWith('/')) { 'Container' } else { 'Leaf' }
         if (!(Test-Path -LiteralPath $path -PathType $type)) { throw "Ausente: $path" }
+    }
+    if ($CheckWrite) {
+        $targets = @('AGENTS.md','CONSTITUTION.md','CHANGELOG.md','README.md','modbutler.cmd',
+                     'maintenance/plan.json','maintenance/sync-rules.ps1')
+        $targets += (Get-ChildItem maintenance/rules,harness -File).FullName
+        $failed = foreach ($target in $targets) {
+            try {
+                $file = Get-Item -LiteralPath $target
+                if ($file.LinkType) { throw 'Link inesperado' }
+                $handle = [IO.File]::Open($file.FullName, 'Open', 'Write', 'ReadWrite')
+                $handle.Dispose()
+                Write-Host "Editável: $target"
+            } catch {
+                "$target - $($_.Exception.Message)"
+            }
+        }
+        if ($failed) { throw ($failed -join [Environment]::NewLine) }
     }
     $versions = @(Get-Content CHANGELOG.md | Where-Object { $_ -cmatch '^## ' })
     if (!$versions) { throw 'Histórico de versões vazio' }

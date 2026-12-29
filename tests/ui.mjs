@@ -17,6 +17,7 @@ exe.parent.mkdir(parents=True)
 exe.touch()
 folder=root/'Mods'
 folder.mkdir()
+with zipfile.ZipFile(folder/'RED4ext.zip','w') as z:z.writestr('bin/x64/winmm.dll',b'fixture')
 for name,file in [('Hotkeys','r6/scripts/Hotkeys/keys.reds'),('Input Loader','r6/input/test.xml'),('Neon','archive/pc/mod/neon.archive.xl')]:
  p=folder/(name+'.zip')
  with zipfile.ZipFile(p,'w') as z:z.writestr('Cyberpunk 2077/'+file,b'test')
@@ -38,6 +39,9 @@ try{
  await page.locator('#folder').fill(resolve(root,'Mods'))
  await page.locator('#game').fill(resolve(root,'Game'))
  await button('Ler ZIPs').click()
+ await page.getByText(/Fora da seleção/).click()
+ await page.getByText(/winmm.dll/).waitFor()
+ await page.getByText(/Fora da seleção/).click()
  await page.getByRole('checkbox',{name:'Hotkeys'}).click()
  await page.getByText(/Hotkeys exige/).waitFor()
  assert(await button('Gerar ZIP').isDisabled())

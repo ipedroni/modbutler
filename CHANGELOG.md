@@ -1,5 +1,12 @@
 # Histórico de versões do Mod Butler
 
+## v012 — 2026-12-29
+
+- O inicializador agora se chama **modbutler.cmd**. O harness pode testar a abertura dos arquivos de manutenção para escrita com -CheckWrite.
+- Corrigimos a leitura da raiz red4ext e ampliamos o suporte a presets ACU, dicas de REDscript e plugins específicos do RED4ext. Os cartões sinalizam DLLs, sem executar seu conteúdo.
+- Arquivos .xl vazios ou muito compactados têm tratamento específico. A lista Fora da seleção reúne os ZIPs não aceitos e permite buscar os motivos.
+- O programa continua bloqueando pacotes com caminhos sem suporte. A validação não garante a procedência dos plugins nem substitui a conferência das dependências.
+
 ## v011 — 2026-12-29
 
 - A raiz mantém o inicializador e os documentos principais. O frontend, suas dependências e o build ficam em `src/frontend/`. O material histórico foi preservado em `docs/history/`.

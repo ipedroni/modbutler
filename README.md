@@ -6,7 +6,7 @@ Comece pela [constituição](CONSTITUTION.md). A interface abre no navegador e c
 
 ## Abrir a interface
 
-Dê dois cliques em **Abrir Mod Butler.cmd**. O navegador abre automaticamente. Deixe a janela do Mod Butler aberta enquanto usa o aplicativo. Feche essa janela para encerrar. Para reconstruir após alterações, use `pwsh -File ./harness/iniciar.ps1 -Build`. A primeira compilação instala dependências do npm se necessário e importa a cópia local da coss ui pelo hash definido em harness/coss.py.
+Dê dois cliques em **modbutler.cmd**. O navegador abre automaticamente. Deixe a janela do Mod Butler aberta enquanto usa o aplicativo. Feche essa janela para encerrar. Para reconstruir após alterações, use `pwsh -File ./harness/iniciar.ps1 -Build`. A primeira compilação instala dependências do npm se necessário e importa a cópia local da coss ui pelo hash definido em harness/coss.py.
 
 1. Escolha a pasta dos ZIPs e a raiz do jogo fictício ou cole os caminhos e clique em **Ler ZIPs**.
 2. Selecione os mods. Abra **Arquivos** para consultar os caminhos e o SHA-256 do ZIP. Confira as dependências e os avisos.
@@ -22,6 +22,8 @@ A [constituição](CONSTITUTION.md) define os itens permitidos na raiz. O códig
 Execute `pwsh -File ./harness/check.ps1` para conferir a estrutura e `../../../assets/shared/python/3.13/python.exe -I -B tests/test_structure.py` para simular arquivos fora do lugar. As capturas do Edge ficam em `tests/results/`. Os backups históricos ficam em `docs/history/`.
 
 ## Manutenção local
+
+Para testar o acesso de edição no ambiente atual, use `pwsh -File ./harness/check.ps1 -CheckWrite`. O teste abre os arquivos existentes para escrita sem gravar conteúdo. Inclui AGENTS.md, constituição, regras, plano, scripts do harness, sincronizador, histórico, README e inicializador. As permissões de escrita do Git são independentes. Mantenha as fontes no projeto, fora das pastas protegidas .git e .codex.
 
 Use PowerShell 7.2 ou superior na raiz. Edite maintenance/rules/<id>.md e cadastre o mesmo ID em maintenance/plan.json com global false e project true. Revise a prévia do primeiro comando antes de aplicar o segundo. O terceiro verifica a base.
 
@@ -76,8 +78,11 @@ Use "requires": {} somente se confirmou que não há requisitos obrigatórios. S
 | r6/scripts/ e subpastas | .reds |
 | r6/tweaks/ e subpastas | .yaml, .yml e .tweak |
 | r6/input/ | .xml |
+| r6/config/redsUserHints/ | .toml |
+| bin/x64/plugins/cyber_engine_tweaks/mods/AppearanceChangeUnlocker/character-presets/ e subpastas | .acu.preset |
+| red4ext/plugins/Nome/ | DLL de mesmo nome e arquivos auxiliares previstos para ArchiveXL, Codeware, TweakXL, CyberwareEx e InputLoader |
 | bin/x64/plugins/cyber_engine_tweaks/mods/Nome/ e subpastas | .lua e .json |
 
 Aceita pacotes mistos e remove uma pasta externa única quando os destinos internos correspondem aos formatos aceitos. Um arquivo incompatível impede a inclusão do pacote inteiro. Não execute scripts de origem desconhecida. O programa não executa os scripts nem confirma que o jogo os carregou. A validação de caminhos não detecta todas as variantes opcionais. Confira o conteúdo antes da extração.
 
-O limite é de 4.096 entradas, 2 GiB descompactados e expansão de até 200 vezes por arquivo. O prefixo mod-butler- é reservado para saídas. REDmod, DLLs, executáveis e configurações oficiais ficam fora da seleção. Não há inventário oficial completo, garantia contra alterações simultâneas, histórico ou desinstalação. Não use na instalação real.
+O limite é de 4.096 entradas, 2 GiB descompactados e expansão de até 200 vezes por arquivo. O prefixo mod-butler- é reservado para saídas. Arquivos .xl podem ser vazios e têm uma tolerância acumulada de 16 MiB acima da razão de compressão por ZIP. Caminhos como bin/x64/winmm.dll, bin/x64/global.ini e engine/config/base/scripts.ini continuam fora da seleção. O aplicativo não autentica plugins nativos. Confira a origem antes de extrair. Não há inventário oficial completo, garantia contra alterações simultâneas, histórico ou desinstalação. Não use na instalação real.

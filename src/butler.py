@@ -62,6 +62,10 @@ def file_hash(path):
 
 
 FORMATS = (
+    r"r6/config/redsuserhints/[^/]+\.toml",
+    r"bin/x64/plugins/cyber_engine_tweaks/mods/appearancechangeunlocker/character-presets/(?:[^/]+/)*[^/]+\.acu\.preset",
+    r"red4ext/plugins/(?P<plugin>archivexl|codeware|tweakxl|cyberwareex|inputloader)/(?P=plugin)\.dll",
+    r"red4ext/plugins/(?:archivexl|codeware|tweakxl|cyberwareex|inputloader)/(?:license(?:\.txt|\.md)?|readme\.md|[^/]+\.(?:toml|yaml|yml|json|reds|pdb))",
     r"archive/pc/mod/[^/]+\.(?:archive|xl)",
     r"r6/scripts/(?:[^/]+/)*[^/]+\.reds",
     r"r6/tweaks/(?:[^/]+/)*[^/]+\.(?:yaml|yml|tweak)",
@@ -81,7 +85,7 @@ def layout(items):
         if not name.endswith("/"):
             paths.append(parts)
     roots = {p[0] for p in paths}
-    wrap = len(roots) == 1 and next(iter(roots)).lower() not in {"archive", "r6", "bin"}
+    wrap = len(roots) == 1 and next(iter(roots)).lower() not in {"archive", "r6", "bin", "red4ext", "engine", "mods", "plugins"}
     if wrap:
         require(next(iter(roots)).lower() not in {"optional", "options", "variants", "extras"},
                 "Variante opcional. Revise o pacote.")
@@ -92,12 +96,12 @@ def layout(items):
 def inspect_zip(path, game):
     files = {}
     total = 0
+    expansion_excess = 0
     with ZipFile(path) as archive:
         require(len(archive.filelist) <= MAX_FILES, "Entradas demais")
         wrap = layout(archive.filelist)
         for item in archive.infolist():
             name = item.orig_filename.replace("\\", "/")
-            key = name.casefold()
             mode = stat.S_IFMT(item.external_attr >> 16)
             require(not item.flag_bits & 1 and not item.external_attr & 0x400
                     and mode in (0, stat.S_IFREG, stat.S_IFDIR)
@@ -109,11 +113,19 @@ def inspect_zip(path, game):
                 name = name.partition("/")[2]
             key = name.casefold()
             require(any(re.fullmatch(pattern, key) for pattern in FORMATS)
-                    and mode != stat.S_IFDIR, f"Destino fora do escopo: {name}")
+                    and mode != stat.S_IFDIR, f"Caminho sem suporte para o ZIP consolidado: {name}")
             require(key not in files, f"Caminho duplicado: {name}")
             total += item.file_size
-            require(total <= MAX_BYTES and 0 < item.file_size <= 200 * item.compress_size,
-                    f"Tamanho ou expansão inválida: {name}")
+            require(total <= MAX_BYTES, "O ZIP ultrapassa 2 GiB após a extração.")
+            # Pequenos textos repetitivos podem superar 200:1. Limite a exceção por ZIP.
+            excess = max(0, item.file_size - 200 * item.compress_size)
+            if key.endswith(".xl"):
+                expansion_excess += excess
+                require(expansion_excess <= 16 * 1024**2,
+                        f"Expansão acima do limite para ArchiveXL: {name}")
+            else:
+                require(not excess, f"Expansão acima do limite de 200 vezes: {name}")
+            require(item.file_size or key.endswith(".xl"), f"Arquivo vazio: {name}")
             with archive.open(item) as source:
                 sha = digest(source, item.file_size)
             dest = local(game / name, missing=True) if game else None
@@ -126,7 +138,7 @@ def inspect_zip(path, game):
     return files
 
 
-def catalog(folder, game, report=print):
+def catalog(folder, game, report=print, rejected=None):
     result = {}
     for path in sorted(folder.glob("*.zip")):
         if path.name.lower().startswith("mod-butler-"):
@@ -154,7 +166,10 @@ def catalog(folder, game, report=print):
                                      deps=deps, known="requires" in data, files=files,
                                      installed=all(f[4] for f in files.values()))
         except (ValueError, OSError, BadZipFile, RuntimeError, zlib.error, EOFError) as exc:
-            report(f"Ignorado {path.name}: {exc}")
+            if rejected is not None:
+                rejected.append({"name": path.name, "reason": str(exc)})
+            else:
+                report(f"Ignorado {path.name}: {exc}")
     return result
 
 
@@ -170,6 +185,8 @@ def plan(mods, selection, report=print):
         if name in checked:
             continue
         checked.add(name)
+        if any(k.endswith(".dll") for k in mod["files"]):
+            report(f"{name}: contém um plugin nativo. Confira a origem antes da extração.")
         if not mod["known"]:
             report(f"{name}: sem declaração de dependências. Verificação incompleta.")
         pending.extend((dep, ver, name) for dep, ver in mod["deps"].items())

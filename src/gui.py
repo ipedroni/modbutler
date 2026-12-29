@@ -44,7 +44,7 @@ class Session:
                           "Escolha a pasta que contém bin/x64/Cyberpunk2077.exe.")
                 b.independent(folder, game)
             issues = []
-            mods = b.catalog(folder, game, issues.append)
+            mods = b.catalog(folder, game, rejected=issues)
             self.mods, self.folder, self.game = mods, folder, game
             self.id = secrets.token_hex(12)
             cards = []

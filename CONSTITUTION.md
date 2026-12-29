@@ -21,7 +21,7 @@ A lista abaixo define os caminhos obrigatórios e autoriza apenas seus primeiros
 - `docs/history/CP77-PROMPT-INICIAL.txt` preserva o prompt inicial.
 
 - `.gitignore` exclui dependências, resultados, cópias geradas e backups de manutenção.
-- `Abrir Mod Butler.cmd` inicia o aplicativo com dois cliques.
+- `modbutler.cmd` inicia o aplicativo com dois cliques.
 - `harness/iniciar.ps1` prepara e inicia a interface.
 - `harness/coss.py` importa os componentes da biblioteca compartilhada.
 - `tests/ui.mjs` testa a interface e grava capturas em tests/results/.
@@ -53,7 +53,7 @@ Em cada publicação, incremente uma vez a posição de maior impacto e zere as 
 
 Use o mesmo identificador na interface, nas notas de versão e na tag do Git. Por exemplo, exiba **Mod Butler v123**, use a tag `v123` e nomeie um pacote de distribuição `mod-butler-v123.zip`. Registre a data e as mudanças de cada publicação. Não reutilize uma versão publicada.
 
-Mantenha o nome do atalho **Abrir Mod Butler.cmd** entre versões. A convenção do aplicativo não altera as versões dos mods, os nomes dos ZIPs de origem nem os pacotes consolidados gerados pelo usuário.
+Mantenha o nome do atalho **modbutler.cmd** entre versões. A convenção do aplicativo não altera as versões dos mods, os nomes dos ZIPs de origem nem os pacotes consolidados gerados pelo usuário.
 
 ### Commit e tag de cada versão
 

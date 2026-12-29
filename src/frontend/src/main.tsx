@@ -12,7 +12,7 @@ import './style.css'
 declare const __APP_VERSION__: string
 
 type Mod = {name:string;sha:string;version:string|null;deps:Record<string,string>;known:boolean;installed:boolean;changed:boolean;found:number;files:string[];size:number}
-type Scan = {id:string;mods:Mod[];issues:string[]}
+type Scan = {id:string;mods:Mod[];issues:{name:string;reason:string}[]}
 type Plan = {count:number;warnings:string[];error?:string}
 async function request<T>(action:string,data:object):Promise<T>{
   const res=await fetch('/'+action,{method:'POST',headers:{'X-Butler':document.querySelector<HTMLMetaElement>('meta[name=butler]')!.content,'Content-Type':'application/json'},body:JSON.stringify(data)})
@@ -34,6 +34,7 @@ function App(){
   const [query,search]=useState('')
   const install=tab==='install'
   const mods=scan?.mods??[]
+  const review=(scan?.issues??[]).filter(i=>(i.name+" "+i.reason).toLowerCase().includes(query.toLowerCase()))
   const visible=mods.filter(m=>(install||m.found)&&[m.name,...m.files].some(t=>t.toLowerCase().includes(query.toLowerCase())))
   const hidden=selection.filter(n=>!visible.some(m=>m.name===n)).length
   function change(next:string[]){
@@ -81,9 +82,13 @@ function App(){
       <h2>{install?'Mods disponíveis':'Mods encontrados'} <small>{visible.length}</small></h2>
       <label className="search"><Search/><Input aria-label="Buscar mods" placeholder="Buscar mod ou arquivo" value={query} onChange={e=>search(e.target.value)}/></label>
     </div>
-    {scan?.issues.map(i=><p key={i} className="alert">{i}</p>)}
+    {install&&review.length>0&&<details className="review" open={!visible.length}>
+      <summary>Fora da seleção ({review.length}) · Ver motivos</summary>
+      <p>Esses ZIPs ficaram de fora por inteiro. Confira o motivo antes de tentar outra versão do mod.</p>
+      {review.map(i=><div key={i.name}><strong>{i.name}</strong><p>{i.reason}</p></div>)}
+    </details>}
     {!install&&<p className="alert">A retirada de arquivos ainda está desativada. Você pode conferir os arquivos encontrados.</p>}
-    {!visible.length?<Card className="empty">
+    {!visible.length&&install&&review.length?null:!visible.length?<Card className="empty">
       <div className="mark"><PackageOpen size={34}/></div>
       <h3>{busy||(!scan?'Sua biblioteca de mods':query?'Nenhum resultado':install?'Nenhum ZIP compatível':'Nenhum arquivo encontrado')}</h3>
       <p>{query?'Tente outro nome ou caminho.':!install?'Confira a pasta do jogo e verifique novamente.':!scan?'Escolha a pasta dos ZIPs para ver os mods e conferir as dependências.':'Confira os formatos dos pacotes ou escolha outra pasta.'}</p>
@@ -95,6 +100,7 @@ function App(){
         <label className="row"><Box/><strong>{m.name}</strong>{m.version&&<small>v{m.version}</small>}
           {install&&<Checkbox aria-label={m.name} checked={selected} disabled={!editable} onCheckedChange={value=>change(value?[...selection,m.name]:selection.filter(n=>n!==m.name))}/>}</label>
         <p>{m.changed?'Arquivo alterado':m.installed?'Instalado':!paths.game?'Sem verificação':m.found?'Instalação parcial':'Disponível'}{paths.game&&<> · {m.found} de {m.files.length} no disco</>}</p>
+        {m.files.some(f=>f.toLowerCase().endsWith(".dll"))&&<p className="warn">Contém DLL. Confira a origem do plugin antes de extrair.</p>}
         {!m.known?<p className="warn">Dependências não informadas</p>:!Object.keys(m.deps).length?<p>Sem dependências obrigatórias</p>:<p className={missing.length?'warn':''}>Requer {Object.entries(m.deps).map(([n,v])=>n+(v==='*'?'':' '+v)).join(', ')}</p>}
         {missing.map(([n,v])=>install&&mods.some(d=>d.name===n&&(v==='*'||v===d.version))?<Button key={n} variant="outline" disabled={!editable} onClick={()=>change([...selection,n])}>Selecionar {n}</Button>:<p key={n} className="warn">Falta {n} em versão compatível.</p>)}
         <details><summary>Arquivos ({m.files.length})</summary>{m.files.map(f=><div key={f}>{f}</div>)}<p>SHA-256 do ZIP</p><code>{m.sha}</code></details>
@@ -119,7 +125,7 @@ function App(){
       </Tabs>
     </main>
     <footer><div className="wrap bar">{install?<><div aria-live="polite"><strong>{selection.length} {selection.length===1?'mod selecionado':'mods selecionados'}{hidden?' · '+hidden+' fora do filtro':''}{plan?.count?' · '+plan.count+(plan.count===1?' arquivo':' arquivos'):''}</strong>
-      <p>{!paths.game?'Escolha a pasta do jogo para gerar o ZIP.':plan?.warnings.length?'Verificação incompleta. Confira os requisitos não informados.':'O ZIP será salvo junto aos mods. A extração é manual.'}</p></div>
+      <p>{!paths.game?'Escolha a pasta do jogo para gerar o ZIP.':mods.some(m=>selection.includes(m.name)&&!m.known)?'Verificação incompleta. Confira os requisitos não informados.':'O ZIP será salvo junto aos mods. A extração é manual.'}</p></div>
       <div className="row">{!!selection.length&&<Button disabled={!!busy} variant="ghost" onClick={()=>change([])}>Limpar seleção</Button>}<Button disabled={!!busy||!paths.game||!plan?.count} onClick={generate}><FileArchive/>Gerar ZIP</Button></div></>:<strong>Somente consulta · Nenhum arquivo será removido</strong>}</div></footer>
   </>
 }

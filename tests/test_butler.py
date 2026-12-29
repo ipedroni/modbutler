@@ -125,6 +125,44 @@ class Packages(unittest.TestCase):
         self.add("Optional", files={"optional/r6/input/test.xml": "a"})
         self.assertFalse(self.scan())
 
+    def test_framework_paths(self):
+        paths = [
+            "bin/x64/plugins/cyber_engine_tweaks/mods/AppearanceChangeUnlocker/character-presets/female/Corpo.acu.preset",
+            "r6/config/redsUserHints/ArchiveXL.toml",
+            "r6/config/redsUserHints/CyberwareEx.toml",
+            "red4ext/plugins/ArchiveXL/ArchiveXL.dll",
+            "red4ext/plugins/TweakXL/LICENSE",
+            "red4ext/plugins/TweakXL/TweakXL.dll",
+        ]
+        self.add("Mixed", files={n: "fixture" for n in paths})
+        single = "red4ext/plugins/Codeware/Codeware.dll"
+        self.add("Codeware", files={single: "fixture"})
+        self.add("Wrapped", files={"Bundle/" + single: "fixture"})
+        self.assertIn(single.lower(), self.scan()["Wrapped"]["files"])
+        b.generate(self.folder, self.game, ["Mixed", "Codeware"], self.out, self.scan())
+        with ZipFile(self.out) as z:
+            self.assertCountEqual(z.namelist(), paths + [single])
+        self.assertFalse((self.game / "red4ext").exists())
+
+    def test_review_whole_package(self):
+        for i, name in enumerate(["bin/x64/global.ini", "bin/x64/winmm.dll",
+                                  "engine/config/base/scripts.ini", "plugins/Codeware/Codeware.dll",
+                                  "red4ext/plugins/Codeware/Other.dll"]):
+            self.add(str(i), files={name: "fixture", b.PREFIX + "ok.archive": "fixture"})
+        issues = []
+        self.assertFalse(b.catalog(self.folder, self.game, rejected=issues))
+        self.assertEqual(len(issues), 5)
+        self.assertIn("global.ini", issues[0]["reason"])
+
+    def test_xl_expansion(self):
+        with ZipFile(self.folder / "Equipment.zip", "w", b.ZIP_DEFLATED) as z:
+            z.writestr(b.PREFIX + "EquipmentEx.archive.xl", "x" * 1000000)
+            z.writestr(b.PREFIX + "empty.xl", "")
+        with ZipFile(self.folder / "Oversize.zip", "w", b.ZIP_DEFLATED) as z:
+            for n in range(3):
+                z.writestr(b.PREFIX + str(n) + ".xl", "a" * 8000000)
+        self.assertEqual(list(self.scan()), ["Equipment"])
+
     def test_invalid(self):
         for i, name in enumerate(["../x", "bin/x64/Cyberpunk2077.exe",
                                   b.PREFIX + "con.archive", b.PREFIX + "a:b.archive"]):
