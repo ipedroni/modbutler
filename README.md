@@ -6,6 +6,8 @@ Comece pela [constituição](CONSTITUTION.md). A interface abre no navegador e c
 
 ## Abrir a interface
 
+Este repositório contém o código do aplicativo. O inicializador depende da área de ferramentas compartilhadas em `../../../assets`, com Python 3.13, Node.js 24 e a cópia verificada da coss ui. Esses recursos não são enviados com o projeto. Consulte [a documentação da stack](docs/stack.md) antes de executar um clone em outro computador.
+
 Para criar o atalho com ícone na Área de Trabalho do Windows, rode `pwsh -File ./harness/atalho.ps1` na pasta do projeto. O atalho aponta para `modbutler.cmd` e usa `src/frontend/public/modbutler.ico`. O ícone reproduz o símbolo Layers da biblioteca Lucide, com licença em `src/frontend/public/lucide-LICENSE.txt`.
 
 Use o interruptor na barra superior para alternar entre os temas claro e escuro. A primeira abertura usa o tema claro. A escolha fica salva no computador, mesmo ao esquecer as pastas.
@@ -156,6 +158,8 @@ Em plugins RED4ext reconhecidos, a DLL do próprio plugin permite incluir arquiv
 
 O leitor identifica as pastas de mods pelo conteúdo do mesmo ZIP, antes de conferir os complementos. A ordem das entradas não importa. Dentro de uma pasta identificada, aceita documentos, licenças, configurações, traduções, presets, imagens e fontes nos formatos definidos em DATA_TYPES e LICENSE em src/butler.py. Uma pasta não autoriza complementos em outra.
 
+Quando o arquivo principal está diretamente em `archive/pc/mod`, `r6/scripts`, `r6/tweaks` ou `r6/input`, o leitor usa o nome sem a última extensão para reconhecer dados auxiliares. Por exemplo, `archive/pc/mod/Nimbus.archive` permite `archive/pc/mod/Nimbus.json` e `archive/pc/mod/Nimbus/strings/pt.csv` no mesmo ZIP. Não permite `Outro.json`, programas nem arquivos em `r6/config`. O reconhecimento identifica uma relação estrutural, sem autenticar o autor ou o conteúdo.
+
 | Pasta de um mod | Evidência esperada |
 |---|---|
 | Pasta individual em cyber_engine_tweaks/mods | init.lua na raiz do mod |
@@ -179,6 +183,6 @@ O reconhecimento estrutural permite incluir plugins novos no ZIP. Não comprova 
 | red4ext/plugins/Nome/ | Nome.dll ou Nome_rs.dll diretamente na pasta do plugin, com os complementos previstos |
 | bin/x64/plugins/cyber_engine_tweaks/mods/Nome/ e subpastas | .lua e .json |
 
-Aceita pacotes mistos e remove uma pasta externa única quando os destinos internos correspondem aos formatos aceitos. Um arquivo incompatível impede a inclusão do pacote inteiro. Não execute scripts de origem desconhecida. O programa não executa os scripts nem confirma que o jogo os carregou. A validação de caminhos não detecta todas as variantes opcionais. Confira o conteúdo antes da extração.
+Aceita pacotes mistos e remove os níveis externos comuns a todos os arquivos até encontrar uma raiz do jogo. Por exemplo, `Release/Cyberpunk 2077/r6/input/teclas.xml` vira `r6/input/teclas.xml`. O leitor não combina variantes em ramos separados. Um arquivo incompatível impede a inclusão do pacote inteiro. Não execute scripts de origem desconhecida. O programa não executa os scripts nem confirma que o jogo os carregou. A validação de caminhos não detecta todas as variantes opcionais. Confira o conteúdo antes da extração.
 
 O limite é de 4.096 entradas, 2 GiB descompactados e expansão de até 200 vezes por arquivo. O prefixo mod-butler- é reservado para saídas. São aceitos os arquivos de licença previstos nas pastas de scripts e plugins, acu_rs.dll na pasta do ACU e scc_lib.dll no pacote do redscript. Arquivos .toml em r6/config/redsUserHints/ podem ter zero bytes. Arquivos .xl podem ser vazios e têm uma tolerância acumulada de 16 MiB acima da razão de compressão por ZIP. Arquivos isolados das três ferramentas ficam fora da seleção. O aplicativo não autentica plugins nativos. Confira a origem antes de extrair. A desinstalação é experimental. Ainda não há um inventário completo dos arquivos oficiais por versão e DLC nem garantia contra todas as alterações simultâneas. Teste em uma instalação fictícia.

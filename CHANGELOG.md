@@ -1,5 +1,10 @@
 # Histórico de versões do Mod Butler
 
+## v110 — 2026-12-29
+
+- O leitor identifica arquivos auxiliares pelo vínculo com a entrada principal na mesma pasta de mods, sem depender do nome do pacote.
+- Pastas externas comuns a todos os arquivos são removidas do caminho de instalação. Variantes reconhecidas, destinos protegidos e executáveis não autorizados continuam bloqueados.
+
 ## v102 — 2026-12-29
 
 - O destaque da interface e do ícone passa a ser laranja avermelhado.

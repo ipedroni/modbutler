@@ -161,6 +161,45 @@ class Packages(unittest.TestCase):
             for key, value in payload.items():
                 self.assertEqual(archive.read(key).decode(), value)
 
+    def test_generic_companions_across_roots(self):
+        self.framework("redscript")
+        for name in ("Nimbus", "Faróis da Cidade"):
+            payload = {
+                f"archive/pc/mod/{name}.json": "{}",
+                f"archive/pc/mod/{name}/strings/pt.csv": "a,b",
+                f"r6/scripts/{name}.toml": "enabled=true",
+                f"r6/input/{name}/docs/NOTICE": "notice",
+                f"r6/tweaks/{name}/defaults/preset.json": "{}",
+                f"archive/pc/mod/{name}.archive": "data",
+                f"r6/scripts/{name}.reds": "script",
+                f"r6/input/{name}.xml": "<bindings/>",
+                f"r6/tweaks/{name}.yaml": "test: 1",
+            }
+            self.add(name, files={"Release 1.0/Cyberpunk 2077/"+p: value for p, value in payload.items()})
+        mods = self.scan()
+        self.assertEqual(set(mods), {"Nimbus", "Faróis da Cidade", "redscript"})
+        b.generate(self.folder, self.game, list(mods), self.out, mods)
+        with ZipFile(self.out) as archive:
+            for p, value in payload.items():
+                self.assertEqual(archive.read(p).decode(), value)
+            self.assertFalse(any(p.startswith("Release") for p in archive.namelist()))
+
+    def test_unrelated_or_dangerous_companions(self):
+        for i, path in enumerate([
+            "archive/pc/mod/Other.ini", "archive/pc/mod/Other/note.txt",
+            "archive/pc/mod/Test/setup.ps1", "archive/pc/mod/Test/desktop.ini",
+            "archive/pc/mod/Test/file.dll.txt", "archive/pc/mod/Test/a.exe/notes.md",
+            "r6/scripts/Test/config.toml", "r6/config/Test.xml", "r6/cache/Test.xml",
+            "engine/config/platform/pc/Test.ini", "bin/x64/Test.dll",
+        ]):
+            self.add(str(i), files={"archive/pc/mod/Test.archive":"a", path:"b"})
+        self.add("Fake", files={"archive/pc/mod/Test.archive":"a", "archive/pc/mod/Test.json":"MZfake"})
+        self.add("Orphan", files={"archive/pc/mod/Test.json":"{}"})
+        self.add("Branch", files={"Outer/A/r6/input/test.xml":"a", "Outer/B/r6/input/two.xml":"b"})
+        self.add("Optional", files={"Outer/Options 1/Cyberpunk 2077/r6/input/test.xml":"a"})
+        self.add("Protected", files={"Outer/engine/Extra/r6/input/test.xml":"a"})
+        self.assertFalse(self.scan())
+
     def test_auxiliary_boundaries(self):
         for index, (name, content) in enumerate([
             ("other/config.ini", "text"), ("new/plugin.dll", "code"),

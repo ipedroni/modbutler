@@ -66,6 +66,15 @@ def file_hash(path):
 
 HINT = r"r6/config/redsuserhints/[^/]+\.toml"
 CET_MODS = "bin/x64/plugins/cyber_engine_tweaks/mods/"
+PLUGIN_ROOT = "red4ext/plugins/"
+# Apenas raízes próprias de mods. Não inferir posse em áreas mistas do jogo.
+LOOSE_ENTRIES = {
+    PREFIX: {"archive", "xl"},
+    "r6/scripts/": {"reds"},
+    "r6/tweaks/": {"yaml", "yml", "tweak"},
+    "r6/input/": {"xml"},
+}
+MOD_ROOTS = (*LOOSE_ENTRIES, CET_MODS, PLUGIN_ROOT)
 NATIVE_PLUGIN = r"red4ext/plugins/(?P<plugin>[^/]+)/(?P=plugin)(?:_rs)?\.dll"
 INPUT_LOADER_FILES = {
     "r6/cache/inputcontexts.xml",
@@ -86,25 +95,32 @@ SCOPES = (
     (CET_MODS, r"init\.lua"),
     ("r6/scripts/", r"(?:[^/]+/)*[^/]+\.reds"),
     ("r6/tweaks/", r"(?:[^/]+/)*[^/]+\.(?:tweak|ya?ml)"),
-    ("red4ext/plugins/", r"[^/]+\.dll"),
+    (PLUGIN_ROOT, r"[^/]+\.dll"),
 )
 LICENSE = r"(?:licen[cs]e|copying|notice|authors|credits|third[_-]?party[_-]?licen[cs]es?)(?:\.md|\.txt)?"
 DATA_TYPES = frozenset("txt md json jsonc yaml yml toml ini cfg xml csv tsv preset png jpg jpeg webp dds ttf otf".split())
 ACTIVE_SUFFIX = re.compile(r"\.(?:exe|dll|asi|bat|cmd|ps1|vbs|js|lnk|scr|msi|com|hta|reg|url|lua|reds)(?:\.|$)")
 
 
-def data_folders(keys):
-    folders = set()
+def data_owners(keys):
+    """Indexa os pontos de entrada antes de classificar os complementos do ZIP."""
+    folders, stems = set(), set()
     for key in keys:
+        parent, _, leaf = key.rpartition("/")
+        stem, _, ext = leaf.rpartition(".")
+        if (stem and not stem.startswith(".") and not ACTIVE_SUFFIX.search(stem)
+                and ext in LOOSE_ENTRIES.get(parent + "/", ())):
+            # Exemplo: X.archive permite X.json e X/lang/pt.csv, nunca Y.json.
+            stems.add(parent + "/" + stem)
         for prefix, entry in SCOPES:
             if not key.startswith(prefix):
                 continue
             name, _, rest = key[len(prefix):].partition("/")
-            if prefix == "red4ext/plugins/" and not re.fullmatch(NATIVE_PLUGIN, key):
+            if prefix == PLUGIN_ROOT and not re.fullmatch(NATIVE_PLUGIN, key):
                 continue
             if re.fullmatch(entry, rest):
                 folders.add(prefix + name)
-    return folders
+    return folders, stems
 
 
 PLUGIN_CONTENT = {
@@ -114,7 +130,8 @@ PLUGIN_CONTENT = {
 }
 
 
-def classify(key, folders, extra):
+def classify(key, owners, extra):
+    folders, stems = owners
     if key in INPUT_LOADER_FILES:
         return "data" if folders.intersection({"red4ext/plugins/input_loader", "red4ext/plugins/inputloader"}) else "outside"
     if ACTIVE_SUFFIX.search(key.rsplit("/", 1)[-1].rsplit(".", 1)[0]):
@@ -124,24 +141,32 @@ def classify(key, folders, extra):
         return "blocked" if folder.startswith(".") or ACTIVE_SUFFIX.search(folder) else "primary"
     if any(re.fullmatch(pattern, key) for pattern in (*PRIMARY, *extra)):
         return "primary"
-    for prefix, _ in SCOPES:
+    leaf = key.rsplit("/", 1)[-1]
+    if leaf in {"desktop.ini", "autorun.inf"}:
+        return "blocked"
+    ext = leaf.rpartition(".")[2]
+    data = re.fullmatch(LICENSE, leaf) or ("." in leaf and ext in DATA_TYPES)
+    if data and key.rpartition(".")[0] in stems:
+        return "data"
+    for prefix in MOD_ROOTS:
         if not key.startswith(prefix):
             continue
         name, _, rest = key[len(prefix):].partition("/")
-        if prefix + name not in folders or not rest:
+        owner = prefix + name
+        if not rest or (owner not in folders and owner not in stems):
             return "unowned"
-        leaf = rest.rsplit("/", 1)[-1]
-        if prefix == "red4ext/plugins/":
+        if any(ACTIVE_SUFFIX.search(part) for part in rest.split("/")[:-1]):
+            return "blocked"
+        if prefix == PLUGIN_ROOT:
             section, _, relative = rest.partition("/")
             stem, _, suffix = leaf.rpartition(".")
             if relative and stem and suffix in PLUGIN_CONTENT.get(section, ()):
                 return "data"
         if ACTIVE_SUFFIX.search(leaf):
             return "blocked"
-        ext = leaf.rpartition(".")[2]
-        if re.fullmatch(LICENSE, leaf) or ("." in leaf and ext in DATA_TYPES):
+        if data:
             return "data"
-        if prefix == "red4ext/plugins/" and leaf.endswith(".pdb"):
+        if prefix == PLUGIN_ROOT and leaf.endswith(".pdb"):
             return "data"
         return "blocked"
     return "outside"
@@ -228,12 +253,18 @@ def layout(items):
                 f"Caminho inválido: {name}")
         if not name.endswith("/"):
             paths.append(parts)
-    roots = {p[0] for p in paths}
-    wrap = len(roots) == 1 and next(iter(roots)).lower() not in {"archive", "r6", "bin", "red4ext", "engine", "mods", "plugins"}
-    if wrap:
-        require(next(iter(roots)).lower() not in {"optional", "options", "variants", "extras"},
+    # Remova somente níveis comuns a todas as entradas antes da raiz do jogo.
+    depth = 0
+    for level in zip(*paths):
+        root = level[0].casefold()
+        if len(set(level)) != 1 or root in {"archive", "r6", "bin", "red4ext", "engine", "mods", "plugins"}:
+            break
+        if any(len(p) == depth + 1 for p in paths):
+            break
+        require(not re.match(r"^(?:optional|options?|variants?|extras?|fomod)(?:[\W_0-9]|$)", root),
                 "Variante opcional. Revise o pacote.")
-    return wrap
+        depth += 1
+    return depth
 
 
 
@@ -243,19 +274,19 @@ def inspect_zip(path, game):
     expansion_excess = 0
     with ZipFile(path) as archive:
         require(len(archive.filelist) <= MAX_FILES, "Entradas demais")
-        wrap = layout(archive.filelist)
+        depth = layout(archive.filelist)
         names = [item.orig_filename.replace("\\", "/") for item in archive.filelist]
-        keys = {(n.partition("/")[2] if wrap else n).casefold() for n in names if not n.endswith("/")}
+        names = [n.split("/", depth)[-1] if not n.endswith("/") else n for n in names]
+        keys = {n.casefold() for n in names if not n.endswith("/")}
         _, extra = framework_info(keys)
         check_tree(keys)
-        folders = data_folders(keys)
+        owners = data_owners(keys)
         if INPUT_LOADER_FILES.intersection(keys):
             require(INPUT_LOADER_FILES <= keys and any(
                 f"red4ext/plugins/{plugin}/{plugin}.dll" in keys for plugin in ("input_loader", "inputloader")),
                 "Input Loader incompleto. Use o ZIP com o plugin, os dois XMLs de cache e o arquivo INI.")
         unsupported = {}
-        for item in archive.infolist():
-            name = item.orig_filename.replace("\\", "/")
+        for item, name in zip(archive.infolist(), names, strict=True):
             mode = stat.S_IFMT(item.external_attr >> 16)
             require(not item.flag_bits & 1 and not item.external_attr & 0x400
                     and mode in (0, stat.S_IFREG, stat.S_IFDIR)
@@ -263,10 +294,8 @@ def inspect_zip(path, game):
                     f"Entrada sem suporte: {name}")
             if name.endswith("/") and not item.file_size:
                 continue
-            if wrap:
-                name = name.partition("/")[2]
             key = name.casefold()
-            kind = classify(key, folders, extra)
+            kind = classify(key, owners, extra)
             if mode == stat.S_IFDIR or kind not in ("primary", "data"):
                 reason = {"outside": "destino não autorizado", "unowned": "sem entrada principal compatível na pasta",
                           "blocked": "tipo de arquivo não autorizado"}.get(kind, "pasta inválida")
