@@ -24,7 +24,11 @@ with zipfile.ZipFile(folder/'Unknown.zip','w') as z:z.writestr('r6/config/other.
 with zipfile.ZipFile(folder/'RED4ext.zip','w') as z:z.writestr('bin/x64/winmm.dll',b'fixture')
 for name,file in [('Hotkeys','r6/scripts/Hotkeys/keys.reds'),('Input Loader','r6/input/test.xml'),('Neon '+('Long title '*10)+'Extra','archive/pc/mod/neon.archive.xl')]:
  p=folder/(name+'.zip')
- with zipfile.ZipFile(p,'w') as z:z.writestr('Cyberpunk 2077/'+file,b'test')
+ with zipfile.ZipFile(p,'w') as z:
+  z.writestr('Cyberpunk 2077/'+file,b'test')
+  if name.startswith('Neon'):
+   z.writestr('Cyberpunk 2077/archive/pc/mod/neon.archive',b'test')
+   z.writestr('Cyberpunk 2077/r6/scripts/Neon/main.reds',b'test')
  p.with_suffix('.json').write_text(json.dumps(dict(sha256=hashlib.sha256(p.read_bytes()).hexdigest(),requires={'Input Loader':'*'} if name=='Hotkeys' else ({'Dependency '+str(i):'*' for i in range(8)} if name.startswith('Neon') else {}))))`)
 const fixtureServer=`import runpy,sys
 sys.path.insert(0,'src')
@@ -115,13 +119,9 @@ try{
    }
  }
  await checkThumb(dialog.locator('.mod-body'))
- await dialog.getByText(/^Arquivos /).click()
- const entry=dialog.locator('.files .file-entry').first()
- await entry.locator('summary').press('Enter')
- assert(await entry.evaluate(el=>el.open&&el.innerText.includes(el.querySelector('summary').title)))
- await entry.locator('summary').press('Enter')
- await checkThumb(dialog.locator('.mod-body'))
- await dialog.getByText(/^Arquivos /).click()
+ assert.equal(await dialog.locator('details').count(),0)
+ assert.deepEqual(await dialog.locator('.file-group h4').allTextContents(),['archive/pc/mod (2)','r6/scripts/Neon (1)'])
+ assert.deepEqual(await dialog.locator('.file-group li').allTextContents(),['neon.archive','neon.archive.xl','main.reds'])
  assert.equal(await thumb.evaluate(node=>getComputedStyle(node).width),'5px')
  await closeDetails()
  for(const width of [1200,390]){

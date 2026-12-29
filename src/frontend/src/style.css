@@ -47,7 +47,7 @@ html:has(.library-scroll),body:has(.library-scroll){overflow:hidden;scrollbar-wi
 .mod-popup [data-slot=dialog-title]{padding-right:32px}
 .mod-body{min-height:0;min-width:0;padding:0 12px 16px 21px;max-height:60dvh}
 .mod-body h3{font-size:16px}
-.mod-body .dep{border-radius:10px;background:var(--background);padding:12px}
+.mod-body .dep,.file-group li{border-radius:10px;background:var(--background);padding:12px}
 .mod-body .dep button{margin-top:6px}
 @media(max-width:480px){.mod{padding:14px}.mod .state{padding-left:0}.mod .row{gap:7px}}
 .mod-body [data-slot=scroll-area-content]{display:flex;flex-direction:column;gap:10px;min-height:100%;padding:3px 18px 4px 3px;overflow-wrap:anywhere}
@@ -66,12 +66,9 @@ html:has(.library-scroll),body:has(.library-scroll){overflow:hidden;scrollbar-wi
 @media(prefers-reduced-motion:reduce){[data-slot=scroll-area-scrollbar]{transition:none!important}}
 .mod-body button{max-width:100%;height:auto;min-height:34px;white-space:normal;overflow-wrap:anywhere}
 .mod-body .nexus{margin-top:6px}
-.mod-body details[open]{margin-top:0}
-.mod-body .files[open] p{margin-top:8px}
-.mod-body .file-entry{min-width:0;padding:10px 0;overflow-wrap:anywhere}
-.file-entry summary span{display:inline-block;max-width:calc(100% - 24px);vertical-align:bottom;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.file-entry[open] summary{margin-bottom:5px}
-.files>summary{padding-bottom:10px}
+.file-group h4{margin:4px 0 8px;color:var(--muted-foreground);font-size:13px}
+.file-group ul{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.file-group li{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mod-body code{white-space:normal;overflow-wrap:anywhere}
 .mod-body summary{scroll-margin:12px}
 .mod label,summary{cursor:pointer}

@@ -95,6 +95,26 @@ function NexusPanel({mod,scanId,disabled,apply,notify,saving}:{saving:(pending:b
     </>}
   </section>
 }
+function ModFiles({files}:{files:string[]}){
+  const folders=new Map<string,string[]>()
+  for(const path of files){
+    const split=path.lastIndexOf('/')
+    const folder=split<0?'Pasta do jogo':path.slice(0,split)
+    if(!folders.has(folder))folders.set(folder,[])
+    folders.get(folder)!.push(path.slice(split+1))
+  }
+  return <>
+    <h3>Arquivos ({files.length})</h3>
+    {Array.from(folders.keys()).sort().map(folder=>{
+      const names=folders.get(folder)!
+      return <section className="file-group" key={folder}>
+        <h4>{folder} ({names.length})</h4>
+        <ul>{names.sort().map(name=><li key={name} title={name}>{name}</li>)}</ul>
+      </section>
+    })}
+  </>
+}
+
 function App(){
   const [paths,setPaths]=useState({folder:'',game:''})
   const [scan,setScan]=useState<Scan>()
@@ -231,14 +251,12 @@ function App(){
               <DialogDescription>{state}{scan?.gameReady&&' · '+m.found+' de '+m.files.length+' no disco'}</DialogDescription>
             </DialogHeader>
         <ScrollArea className="mod-body" role="region" aria-label={"Detalhes de "+m.name}>
-        <details className="file-entry"><summary title={m.name+'.zip'}><span>ZIP · {m.name}.zip</span></summary>{m.name}.zip</details>
         {!!m.provides.length&&<p>Fornece <strong>{m.provides.join(', ')}</strong></p>}
         {native&&install&&<div className="alert" role="note">
           <TriangleAlert aria-hidden="true" className="shrink-0"/>
           <div><strong>Confira a origem antes de extrair.</strong><br/>Este mod inclui código que o jogo pode executar.</div>
         </div>}
-        <h3>Dependências</h3>
-        {!m.known&&<p>Não há lista local de requisitos. Confira a página do mod.</p>}
+        {(m.known||needs.length>0||(install&&m.nexus?.rows.some(row=>!row.enforce)))&&<h3>Dependências</h3>}
         {m.known&&!needs.length&&<p>Nenhuma dependência obrigatória identificada.</p>}
         {needs.map(({n,v,options,installed,satisfied})=>{
           return <div className="dep" key={n}>
@@ -255,14 +273,8 @@ function App(){
           change(selection.filter(n=>next.mods.some(d=>d.name===n&&d.sha===mods.find(x=>x.name===n)?.sha)))
           setScan(next);setTime(new Date().toLocaleTimeString("pt-BR"))
         }}/>}
-        <details className="files">
-          <summary>Arquivos ({m.files.length})</summary>
-          {m.files.map(f=><details className="file-entry" key={f}>
-            <summary title={f}><span>{f.split('/').pop()}</span></summary>
-            {f}
-          </details>)}
-          <p>SHA-256 do ZIP</p><code>{m.sha}</code>
-        </details>
+        <ModFiles files={m.files}/>
+        <p>SHA-256 do ZIP</p><code>{m.sha}</code>
         </ScrollArea>
           </DialogPopup>
         </Dialog>

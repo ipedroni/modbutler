@@ -1,5 +1,10 @@
 # Histórico de versões do Mod Butler
 
+## v082 — 2026-12-29
+
+- Os detalhes mostram os arquivos em cartões agrupados por pasta de destino, com a contagem de cada pasta.
+- Removemos o bloco que repetia o nome do ZIP e o aviso sobre a ausência de lista local.
+
 ## v081 — 2026-12-29
 
 - A barra de rolagem da tela inicial começa no topo e ocupa toda a altura da janela. A página usa apenas a barra personalizada.
