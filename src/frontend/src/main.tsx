@@ -9,7 +9,7 @@ import {ScrollArea} from '@coss/ui/components/scroll-area'
 import {Dialog,DialogTrigger,DialogPopup,DialogHeader,DialogTitle,DialogDescription} from '@coss/ui/components/dialog'
 import {Checkbox} from '@coss/ui/components/checkbox'
 import {Tabs,TabsList,TabsTab,TabsPanel} from '@coss/ui/components/tabs'
-import {Box,FolderOpen,Gamepad2,RefreshCw,Search,PackageOpen,FileArchive,Layers3,ShieldCheck,TriangleAlert} from 'lucide-react'
+import {ArrowDown,Box,FolderOpen,Gamepad2,RefreshCw,Search,PackageOpen,FileArchive,Layers3,ShieldCheck,TriangleAlert} from 'lucide-react'
 import '../vendor/styles/globals.css'
 import './style.css'
 
@@ -95,23 +95,38 @@ function NexusPanel({mod,scanId,disabled,apply,notify,saving}:{saving:(pending:b
     </>}
   </section>
 }
+type Folder={children:Map<string,Folder>,files:string[]}
+
+function FolderContents({folder}:{folder:Folder}){
+  return <ul>
+    {Array.from(folder.children,([name,child])=><li key={name}>
+      <strong><ArrowDown aria-hidden="true"/>{name}</strong>
+      <FolderContents folder={child}/>
+    </li>)}
+    {folder.files.map(name=><li key={name}>
+      <span><ArrowDown aria-hidden="true"/><span title={name}>{name}</span></span>
+    </li>)}
+  </ul>
+}
+
 function ModFiles({files}:{files:string[]}){
-  const folders=new Map<string,string[]>()
-  for(const path of files){
-    const split=path.lastIndexOf('/')
-    const folder=split<0?'Pasta do jogo':path.slice(0,split)
-    if(!folders.has(folder))folders.set(folder,[])
-    folders.get(folder)!.push(path.slice(split+1))
+  const root:Folder={children:new Map(),files:[]}
+  for(const path of [...files].sort()){
+    const parts=path.split('/')
+    const filename=parts.pop()!
+    let folder=root
+    for(const name of parts.length?parts:['Pasta do jogo']){
+      if(!folder.children.has(name))folder.children.set(name,{children:new Map(),files:[]})
+      folder=folder.children.get(name)!
+    }
+    folder.files.push(filename)
   }
   return <>
     <h3>Arquivos ({files.length})</h3>
-    {Array.from(folders.keys()).sort().map(folder=>{
-      const names=folders.get(folder)!
-      return <section className="file-group" key={folder}>
-        <h4>{folder} ({names.length})</h4>
-        <ul>{names.sort().map(name=><li key={name} title={name}>{name}</li>)}</ul>
-      </section>
-    })}
+    {Array.from(root.children,([name,folder])=><section className="file-group" key={name}>
+      <h4><FolderOpen aria-hidden="true"/>{name}</h4>
+      <FolderContents folder={folder}/>
+    </section>)}
   </>
 }
 

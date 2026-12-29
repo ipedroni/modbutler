@@ -120,8 +120,10 @@ try{
  }
  await checkThumb(dialog.locator('.mod-body'))
  assert.equal(await dialog.locator('details').count(),0)
- assert.deepEqual(await dialog.locator('.file-group h4').allTextContents(),['archive/pc/mod (2)','r6/scripts/Neon (1)'])
- assert.deepEqual(await dialog.locator('.file-group li').allTextContents(),['neon.archive','neon.archive.xl','main.reds'])
+ assert.deepEqual(await dialog.locator('.file-group h4').allTextContents(),['archive','r6'])
+ assert.deepEqual(await dialog.locator('.file-group li>strong').allTextContents(),['pc','mod','scripts','Neon'])
+ assert.deepEqual(await dialog.locator('.file-group>ul>li>ul>li>ul>li>span').allTextContents(),['neon.archive','neon.archive.xl','main.reds'])
+ assert.equal(await dialog.locator('.file-group li>strong>svg,.file-group li>span>svg').count(),7)
  assert.equal(await thumb.evaluate(node=>getComputedStyle(node).width),'5px')
  await closeDetails()
  for(const width of [1200,390]){

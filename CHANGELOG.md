@@ -1,5 +1,9 @@
 # Histórico de versões do Mod Butler
 
+## v083 — 2026-12-29
+
+- Cada pasta principal tem um cartão próprio. Setas e recuos mostram as subpastas e os arquivos sem repetir o caminho.
+
 ## v082 — 2026-12-29
 
 - Os detalhes mostram os arquivos em cartões agrupados por pasta de destino, com a contagem de cada pasta.
