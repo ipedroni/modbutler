@@ -175,8 +175,8 @@ class Nexus(unittest.TestCase):
         session = gui.Session(self.root / "cache.sqlite3")
         with patch.object(nexus, "fetch", side_effect=AssertionError("Consulta repetida")):
             scan = session.call("scan", paths)
-        with self.assertRaisesRegex(ValueError, "Nexus #56"):
-            session.call("plan", dict(id=scan["id"], selection=["Demo"]))
+        pending = session.call("plan", dict(id=scan["id"], selection=["Demo"]))["missing"]
+        self.assertEqual(pending, [dict(parent="Demo", dependency="Nexus #56", version="*", options=["Library"])])
         output = session.call("generate", dict(id=scan["id"], selection=["Demo","Library"]))
         with ZipFile(output["output"]) as archive:
             self.assertEqual(len(archive.namelist()), 2)

@@ -335,7 +335,29 @@ def catalog(folder, game, report=print, rejected=None, progress=None):
     return result
 
 
-def plan(mods, selection, report=print):
+def file_conflicts(mods, selection):
+    paths = {}
+    for owner in selection:
+        for key, entry in mods[owner]["files"].items():
+            paths.setdefault(key, []).append((owner, entry))
+    conflicts = {}
+    def mark(owner, entry, other):
+        conflicts.setdefault(owner, {}).setdefault(entry[0], set()).add(other)
+    for key, items in paths.items():
+        ancestors = key.split("/")
+        for owner, entry in items:
+            for other, previous in items:
+                if entry[2:4] != previous[2:4]:
+                    mark(owner, entry, other)
+            for n in range(1, len(ancestors)):
+                for other, previous in paths.get("/".join(ancestors[:n]), ()):
+                    mark(owner, entry, other)
+                    mark(other, previous, owner)
+    return {owner: {path: sorted(names) for path, names in files.items()}
+            for owner, files in conflicts.items()}
+
+
+def plan(mods, selection, report=print, *, missing=None):
     for framework in FRAMEWORKS:
         providers = [k for k in candidates(mods, framework, "*") if k in selection]
         require(len(providers) <= 1, f"Selecione apenas um pacote de {framework}.")
@@ -347,6 +369,9 @@ def plan(mods, selection, report=print):
             options = list(candidates(mods, name, version))
             selected = [k for k in options if k in selection]
             available = selected or [k for k in options if mods[k]["installed"]]
+            if not available and missing is not None:
+                missing.append(dict(parent=parent, dependency=name, version=version, options=options))
+                continue
             require(available, f"{parent} exige {name} ({version}). Selecione ou verifique o pacote compatível.")
             require(len(available) == 1, f"Escolha qual pacote fornece {name}.")
             name = available[0]
@@ -381,7 +406,7 @@ def plan(mods, selection, report=print):
     return entries
 
 
-def generate(folder, game, selection, output, preview, enrich=None):
+def generate(folder, game, selection, output, preview, enrich=None, *, confirmed=None):
     require(selection and re.fullmatch(r"mod-butler-[a-zA-Z0-9_-]+\.zip", output.name),
             "Selecione mods e use um nome como mod-butler-01.zip")
     parent = local(output.parent)
@@ -390,7 +415,10 @@ def generate(folder, game, selection, output, preview, enrich=None):
     mods = catalog(folder, game)
     if enrich:
         mods = enrich(mods)
-    entries = plan(mods, selection)
+    missing = [] if confirmed else None
+    entries = plan(mods, selection, missing=missing)
+    if confirmed:
+        require(missing == confirmed, "As dependências mudaram. Confira a seleção novamente.")
     require(mods == preview,
             "Catálogo alterado. Confira a seleção novamente.")
     with tempfile.NamedTemporaryFile(dir=parent, delete=False) as tmp:

@@ -10,7 +10,7 @@ Dê dois cliques em **modbutler.cmd**. O navegador abre automaticamente. O termi
 
 1. Escolha a pasta dos ZIPs e a raiz do jogo fictício ou cole os caminhos e clique em **Ler ZIPs**.
 2. Selecione os mods. Abra **Arquivos** para consultar os caminhos e o SHA-256 do ZIP. Confira as dependências e os avisos.
-3. Clique em **Gerar ZIP**. O pacote é criado junto aos ZIPs de origem. Extraia manualmente apenas no jogo fictício e preserve arquivos existentes.
+3. Clique em **Gerar ZIP**. Se faltarem dependências, inclua os pacotes compatíveis ou escolha **Gerar ZIP mesmo assim**. Os mods podem não funcionar sem elas. Para resolver conflitos, abra **Ver conflito** e desmarque um dos mods indicados. O pacote é criado junto aos ZIPs de origem. Extraia manualmente apenas no jogo fictício e preserve arquivos existentes.
 4. Clique em **Verificar novamente** e consulte **Desinstalar** para conferir a presença dos arquivos. A retirada está desativada.
 
 Para testar o fluxo após o build, rode `../../../assets/shared/nodejs/24/node.exe tests/ui.mjs` com o Microsoft Edge instalado.

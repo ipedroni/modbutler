@@ -1,5 +1,11 @@
 # Histórico de versões do Mod Butler
 
+## v090 — 2026-12-29
+
+- Ao gerar o ZIP, confira quais mods precisam de dependências. Inclua os pacotes disponíveis ou confirme a criação sem eles.
+- Os detalhes destacam arquivos em conflito e identificam os outros mods envolvidos. A geração continua bloqueada nesses casos.
+- A grade mostra até três cartões por linha.
+
 ## v084 — 2026-12-29
 
 - Removemos a linha acima das ações nos cartões de mods e mantivemos o espaçamento.

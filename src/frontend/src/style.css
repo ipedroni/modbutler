@@ -28,6 +28,9 @@ small{padding:2px 8px;background:var(--muted);border-radius:7px}
 .empty p{max-width:390px;margin-bottom:8px}
 .mark{width:62px;height:62px;background:#302a1c;color:var(--primary);border-radius:18px;margin-bottom:5px}
 .gridmods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(min-width:1120px){.gridmods{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.dependency-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:0 20px 18px}
+.mod-body .dep button{max-width:100%;white-space:normal;height:auto;overflow-wrap:anywhere}
 @media(max-width:819px){.gridmods{grid-template-columns:minmax(0,1fr)}}
 .mod{height:10.5rem;min-width:0;overflow-wrap:anywhere;gap:9px}
 .mod .row{flex-shrink:0;min-width:0}
@@ -70,9 +73,13 @@ html:has(.library-scroll),body:has(.library-scroll){overflow:hidden;scrollbar-wi
 .file-group h4{font-weight:600}
 .file-group svg{width:15px;height:15px;flex:none;color:var(--muted-foreground)}
 .file-group h4 svg{color:var(--primary)}
+.mod-body .file-group.conflict{box-shadow:inset 0 0 0 1px #e47474;background:#341d22}
+.file-conflict .alert{background:#50232b;color:#ffc7c7}
+.file-conflict .alert svg,.file-conflict>span>span{color:#ffabab}
+.file-conflict>span>span{white-space:normal}
 .file-group ul{padding-left:12px;font-size:13px}
 .file-group li{margin-top:9px}
-.file-group li>span>span{color:var(--muted-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-group li:not(.file-conflict)>span>span{color:var(--muted-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mod-body code{white-space:normal;overflow-wrap:anywhere}
 .mod-body summary{scroll-margin:12px}
 .mod label,summary{cursor:pointer}

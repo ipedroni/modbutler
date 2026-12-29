@@ -34,4 +34,4 @@ Crie os ZIPs e a raiz fictícia durante os testes. Não dependa dos downloads pe
 
 ## Dependências
 
-Simule A exigindo B e B exigindo C. Bloqueie o ZIP se C faltar ou tiver versão incompatível ou não comprovada. Libere com C compatível selecionado ou verificado no disco. Retire C da seleção e repita. Altere o disco antes da geração e exija nova validação. Cubra ciclos sem recursão infinita, opcionais ausentes e metadados incompletos. Impeça retirar B se A continuar instalado e depender dele.
+Simule A exigindo B e B exigindo C. Exija confirmação na interface se C faltar ou tiver versão incompatível ou não comprovada. Mantenha o bloqueio no terminal. Libere com C compatível selecionado ou verificado no disco. Retire C da seleção e repita. Altere o disco antes da geração e exija nova validação. Cubra ciclos sem recursão infinita, opcionais ausentes e metadados incompletos. Impeça retirar B se A continuar instalado e depender dele.

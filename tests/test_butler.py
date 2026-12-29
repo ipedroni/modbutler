@@ -285,11 +285,30 @@ class Packages(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exige C"):
             b.plan(self.scan(), ["A", "B", "C"])
 
+    def test_confirm_incomplete(self):
+        self.add("A", {"B": "*"})
+        self.add("B", {"C": "1", "D": "*"})
+        self.add("C")
+        mods = self.scan()
+        missing = []
+        b.plan(mods, ["A", "B"], missing=missing)
+        self.assertEqual({item["dependency"] for item in missing}, {"C", "D"})
+        with self.assertRaises(ValueError):
+            b.generate(self.folder, self.game, ["A", "B"], self.out, mods, confirmed=missing[:1])
+        self.assertFalse(self.out.exists())
+        b.generate(self.folder, self.game, ["A", "B"], self.out, mods, confirmed=missing)
+        with ZipFile(self.out) as archive:
+            self.assertEqual(len(archive.namelist()), 2)
+
     def test_conflicts(self):
         self.add("A")
         self.add("B", files={b.PREFIX + "a.archive": "A"})
         self.assertEqual(len(b.plan(self.scan(), ["A", "B"])), 1)
+        self.assertFalse(b.file_conflicts(self.scan(), ["A", "B"]))
         self.add("B", files={b.PREFIX + "a.archive": "B"})
+        conflicts = b.file_conflicts(self.scan(), ["A", "B"])
+        self.assertEqual(conflicts["A"][b.PREFIX + "A.archive"], ["B"])
+        self.assertEqual(conflicts["B"][b.PREFIX + "a.archive"], ["A"])
         with self.assertRaisesRegex(ValueError, "Conflito"):
             b.plan(self.scan(), ["A", "B"])
         dest = self.game / b.PREFIX / "A.archive"

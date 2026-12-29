@@ -136,16 +136,27 @@ class Session:
             self.store.save(mod["sha"], info)
             return self.call("scan", self.paths, progress)
         selection = data["selection"]
+        if action == "plan":
+            conflicts = b.file_conflicts(self.mods, selection)
+            if conflicts:
+                first = next(iter(conflicts))
+                other = next(iter(conflicts[first].values()))[0]
+                return dict(count=0, warnings=[], conflicts=conflicts,
+                            conflictMessage=f"Conflito entre {first} e {other}. Selecione apenas um deles.")
         warnings = []
-        entries = b.plan(self.mods, selection, warnings.append)
+        missing = []
+        entries = b.plan(self.mods, selection, warnings.append, missing=missing)
         if action == "plan":
             changes = [dict(path=entry[0], mod=owners[0]) for entry, owners in entries.values()
                        if entry[4] is False]
-            return dict(count=len(entries), warnings=warnings, changes=changes)
+            return dict(count=len(entries), warnings=warnings, changes=changes, missing=missing)
         b.require(action == "generate" and self.game, "Escolha a pasta do jogo.")
+        if missing:
+            b.require(data.get("confirmed") == missing,
+                      f"{missing[0]['parent']} exige {missing[0]['dependency']}. Confira as dependências.")
         output = self.folder / datetime.now().strftime("mod-butler-%Y%m%d-%H%M%S.zip")
         b.generate(self.folder, self.game, selection, output, self.mods,
-                   enrich=lambda mods: self.prepare(mods, self.game))
+                   enrich=lambda mods: self.prepare(mods, self.game), confirmed=missing)
         return {"output": str(output)}
 
 

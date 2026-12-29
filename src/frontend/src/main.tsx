@@ -19,7 +19,8 @@ type Nexus={id:string;name:string;url:string;partial:boolean;rows:{name:string;i
 type Mod = {name:string;update:boolean;notice:"missing"|"offline"|null;nexus:Nexus|null;remote:Record<string,string>;provides:string[];options:Record<string,string[]>;evidence:Record<string,string>;sha:string;version:string|null;deps:Record<string,string>;known:boolean;installed:boolean;changed:boolean;found:number;files:string[];size:number}
 type Paths = {folder:string;game:string}
 type Scan = {id:string;paths:Paths;gameReady:boolean;warning:string;mods:Mod[];issues:{name:string;reason:string}[]}
-type Plan = {changes?:{path:string;mod:string}[];count:number;warnings:string[];error?:string}
+type Missing={parent:string;dependency:string;version:string;options:string[]}
+type Plan = {conflictMessage?:string;missing?:Missing[];conflicts?:Record<string,Record<string,string[]>>;changes?:{path:string;mod:string}[];count:number;warnings:string[];error?:string}
 type Reading={stage:'zip'|'check'|'nexus'|'cache';done:number;total:number;name:string}
 type Notify=(reading:Reading)=>void
 
@@ -95,7 +96,7 @@ function NexusPanel({mod,scanId,disabled,apply,notify,saving}:{saving:(pending:b
     </>}
   </section>
 }
-type Folder={children:Map<string,Folder>,files:string[]}
+type Folder={children:Map<string,Folder>,files:{name:string;others?:string[]}[],conflict?:boolean}
 
 function FolderContents({folder}:{folder:Folder}){
   return <ul>
@@ -103,27 +104,30 @@ function FolderContents({folder}:{folder:Folder}){
       <strong><ArrowDown aria-hidden="true"/>{name}</strong>
       <FolderContents folder={child}/>
     </li>)}
-    {folder.files.map(name=><li key={name}>
+    {folder.files.map(({name,others})=><li key={name} className={others?'file-conflict':''}>
       <span><ArrowDown aria-hidden="true"/><span title={name}>{name}</span></span>
+      {others&&<div role="note" className="alert"><TriangleAlert aria-hidden="true"/>Conflito com {others.join(', ')}. Selecione apenas um dos mods.</div>}
     </li>)}
   </ul>
 }
 
-function ModFiles({files}:{files:string[]}){
+function ModFiles({files,conflicts}:{files:string[];conflicts?:Record<string,string[]>}){
   const root:Folder={children:new Map(),files:[]}
   for(const path of [...files].sort()){
     const parts=path.split('/')
     const filename=parts.pop()!
+    const others=conflicts&&Object.hasOwn(conflicts,path)?conflicts[path]:undefined
     let folder=root
     for(const name of parts.length?parts:['Pasta do jogo']){
       if(!folder.children.has(name))folder.children.set(name,{children:new Map(),files:[]})
       folder=folder.children.get(name)!
+      if(others)folder.conflict=true
     }
-    folder.files.push(filename)
+    folder.files.push({name:filename,others})
   }
   return <>
     <h3>Arquivos ({files.length})</h3>
-    {Array.from(root.children,([name,folder])=><section className="file-group" key={name}>
+    {Array.from(root.children,([name,folder])=><section className={folder.conflict?'file-group conflict':'file-group'} key={name}>
       <h4><FolderOpen aria-hidden="true"/>{name}</h4>
       <FolderContents folder={folder}/>
     </section>)}
@@ -138,6 +142,8 @@ function App(){
   const [time,setTime]=useState('')
   const [selection,select]=useState<string[]>([])
   const [plan,setPlan]=useState<Plan>()
+  const [reviewOpen,setReviewOpen]=useState(false)
+  const missing=plan?.missing??[]
   const [busy,setBusy]=useState('Recuperando pastas…')
   const [error,setError]=useState('')
   const [output,setOutput]=useState('')
@@ -199,11 +205,13 @@ function App(){
     :!scan?.gameReady?'Escolha as pastas e verifique o jogo.'
     :!selection.length?'Selecione pelo menos um mod.'
     :!plan?'Verificando a seleção…'
-    :plan.error||(!plan.count?'Nenhum arquivo disponível.':'')
-  function generate(){
+    :plan.conflictMessage||plan.error||(!plan.count?'Nenhum arquivo disponível.':'')
+  function generate(confirmed=false){
     if(blocked||!scan)return
+    if(missing.length&&!confirmed){setReviewOpen(true);return}
+    setReviewOpen(false)
     run('Conferindo os arquivos e criando o ZIP…',async()=>{
-      const result=await request<{output:string}>('generate',{id:scan.id,selection}).catch(e=>{
+      const result=await request<{output:string}>('generate',{id:scan.id,selection,confirmed:missing}).catch(e=>{
         setPlan({count:0,warnings:[],error:'Verifique novamente as pastas antes de gerar o ZIP.'})
         throw e
       })
@@ -237,6 +245,7 @@ function App(){
       {!query&&install&&<Button variant="outline" disabled={!!busy||!!reading||associating} onClick={()=>browse('folder')}><FolderOpen/>Escolher pasta dos ZIPs</Button>}
     </Card>:<section className="gridmods">{visible.map(m=>{
       const selected=selection.includes(m.name)
+      const conflicts=install&&selected?plan?.conflicts?.[m.name]:undefined
       const displayName=m.nexus?.name||m.provides.join(', ')
       const title=displayName&&mods.filter(d=>(d.nexus?.name||d.provides.join(', '))===displayName).length===1?displayName:m.name
       const state=m.changed?'Arquivo alterado':m.update?'Versão diferente':m.installed?'Instalado':!scan?.gameReady?'Sem verificação':m.found?'Instalação parcial':'Disponível'
@@ -259,7 +268,7 @@ function App(){
         <Dialog>
           <div className="card-actions">
             <span title={summary} className={pending.length||incomplete?'warn':''}>{summary}</span>
-            <DialogTrigger render={<Button variant="ghost"/>}>{pending.length?'Ver pendências':'Detalhes'}</DialogTrigger>
+            <DialogTrigger render={<Button variant="ghost"/>}>{conflicts?'Ver conflito':pending.length?'Ver pendências':'Detalhes'}</DialogTrigger>
           </div>
           <DialogPopup className="mod-popup" closeProps={{'aria-label':'Fechar'}}>
             <DialogHeader><DialogTitle>{title}</DialogTitle>
@@ -288,7 +297,7 @@ function App(){
           change(selection.filter(n=>next.mods.some(d=>d.name===n&&d.sha===mods.find(x=>x.name===n)?.sha)))
           setScan(next);setTime(new Date().toLocaleTimeString("pt-BR"))
         }}/>}
-        <ModFiles files={m.files}/>
+        <ModFiles files={m.files} conflicts={conflicts}/>
         <p>SHA-256 do ZIP</p><code>{m.sha}</code>
         </ScrollArea>
           </DialogPopup>
@@ -320,9 +329,36 @@ function App(){
         <TabsPanel value="install">{panel}</TabsPanel><TabsPanel value="remove">{panel}</TabsPanel>
       </Tabs>
     </main></ScrollArea>
+    <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>
+      <DialogPopup className="mod-popup" closeProps={{'aria-label':'Fechar'}}>
+        <DialogHeader>
+          <DialogTitle>{blocked?'Revisar seleção':missing.length?'Faltam dependências':'Dependências atendidas'}</DialogTitle>
+          <DialogDescription aria-live="polite">{blocked||(missing.length?
+            'Sem essas dependências, os mods podem não funcionar. Inclua os pacotes disponíveis ou gere o ZIP mesmo assim.':
+            'A seleção já inclui os pacotes necessários ou eles estão instalados.')}</DialogDescription>
+        </DialogHeader>
+        {!!missing.length&&<ScrollArea className="mod-body">
+          {missing.map(({parent,dependency,version,options})=>{
+            const mod=mods.find(m=>m.name===parent)
+            const label=mod?.remote[dependency]||dependency
+            return <div className="dep" key={JSON.stringify([parent,dependency])}>
+              <p><strong>{parent}</strong> precisa de <strong>{label}{version==='*'?'':' '+version}</strong>.</p>
+              {options.length?options.map(name=><Button key={name} variant="outline" title={name}
+                onClick={()=>change([...selection,name])}>Incluir {options.length===1?label:name} no ZIP</Button>):
+                <p>Nenhum ZIP compatível na pasta. Adicione o pacote e clique em Verificar novamente.</p>}
+            </div>
+          })}
+        </ScrollArea>}
+        <div className="dependency-actions">
+          <Button variant="ghost" onClick={()=>setReviewOpen(false)}>Voltar à seleção</Button>
+          {!blocked&&<Button variant={missing.length?'outline':'default'} onClick={()=>generate(true)}>
+            {missing.length?'Gerar ZIP mesmo assim':'Criar ZIP'}</Button>}
+        </div>
+      </DialogPopup>
+    </Dialog>
     <footer><div className="wrap bar">{install?<><div aria-live="polite"><strong>{selection.length} {selection.length===1?'mod selecionado':'mods selecionados'}{hidden?' · '+hidden+' fora do filtro':''}{plan?.count?' · '+plan.count+(plan.count===1?' arquivo':' arquivos'):''}</strong>
-      <p id="zip-hint">{blocked||(plan?.changes?.length?'Atualização · Confira a lista de arquivos antes de extrair.':plan?.warnings.some(w=>w.includes("sem declaração"))?'Verificação parcial. Confira os requisitos nas páginas dos mods.':'O ZIP será salvo junto aos mods. A extração é manual.')}</p></div>
-      <div className="row">{!!selection.length&&<Button disabled={!!busy||!!reading||associating} variant="ghost" onClick={()=>change([])}>Limpar seleção</Button>}<Button className="generate" aria-describedby="zip-hint" disabled={!!blocked} onClick={generate}><FileArchive/>Gerar ZIP</Button></div></>:<strong>Somente consulta · Nenhum arquivo será removido</strong>}</div></footer>
+      <p id="zip-hint">{blocked||(missing.length?'Há dependências pendentes. Clique em Gerar ZIP para revisar.':plan?.changes?.length?'Atualização · Confira a lista de arquivos antes de extrair.':plan?.warnings.some(w=>w.includes("sem declaração"))?'Verificação parcial. Confira os requisitos nas páginas dos mods.':'O ZIP será salvo junto aos mods. A extração é manual.')}</p></div>
+      <div className="row">{!!selection.length&&<Button disabled={!!busy||!!reading||associating} variant="ghost" onClick={()=>change([])}>Limpar seleção</Button>}<Button className="generate" aria-describedby="zip-hint" disabled={!!blocked} onClick={()=>generate()}><FileArchive/>Gerar ZIP</Button></div></>:<strong>Somente consulta · Nenhum arquivo será removido</strong>}</div></footer>
   </>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

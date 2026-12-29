@@ -19,5 +19,5 @@ Antes de adotar ferramentas, bibliotecas, configurações ou scripts, consulte .
 <!-- codex-rule:mod-safety -->
 ## Segurança e dependências
 
-Use apenas ZIPs sintéticos e instalações temporárias nos testes. Instalar só gera ZIP fora do jogo. Revalide dependências obrigatórias diretas e indiretas na seleção e na geração. Bloqueie requisitos declarados sem comprovação. Confirme instalações pelo disco. Desinstalar exige prévia, confirmação, revalidação, diário e recuperação. Preserve arquivos oficiais, incertos, alterados e compartilhados com mods mantidos. Nunca remova pastas.
+Use apenas ZIPs sintéticos e instalações temporárias nos testes. Instalar só gera ZIP fora do jogo. Revalide dependências obrigatórias diretas e indiretas na seleção e na geração. Na interface, liste as dependências ausentes por mod e permita incluir pacotes compatíveis. Só gere o ZIP incompleto após confirmação explícita das pendências atuais. Conflitos de arquivos continuam bloqueados. Confirme instalações pelo disco. Desinstalar exige prévia, confirmação, revalidação, diário e recuperação. Preserve arquivos oficiais, incertos, alterados e compartilhados com mods mantidos. Nunca remova pastas.
 <!-- codex-rule:/mod-safety -->
