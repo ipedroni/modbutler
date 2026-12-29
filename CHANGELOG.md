@@ -1,5 +1,9 @@
 # Histórico de versões do Mod Butler
 
+## v084 — 2026-12-29
+
+- Removemos a linha acima das ações nos cartões de mods e mantivemos o espaçamento.
+
 ## v083 — 2026-12-29
 
 - Cada pasta principal tem um cartão próprio. Setas e recuos mostram as subpastas e os arquivos sem repetir o caminho.

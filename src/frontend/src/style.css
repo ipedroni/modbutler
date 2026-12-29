@@ -40,7 +40,7 @@ html:has(.library-scroll),body:has(.library-scroll){overflow:hidden;scrollbar-wi
 .library-scroll>[data-slot=scroll-area-viewport]::-webkit-scrollbar{display:none}
 .library-scroll>[data-slot=scroll-area-scrollbar][data-orientation=vertical]{margin:0}
 .mod .state{padding-left:36px}
-.card-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;border-top:1px solid var(--border);padding-top:9px;font-size:13px;color:var(--muted-foreground)}
+.card-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:10px;font-size:13px;color:var(--muted-foreground)}
 .card-actions span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card-actions button{color:var(--foreground)}
 .mod-popup{background:var(--card);overflow-wrap:anywhere;max-height:85dvh}
