@@ -21,7 +21,7 @@ QUERY = """query ModButler($id: ID!) {
   }
 }"""
 TOOLS = {"107": "CET", "2380": "RED4ext", "1511": "redscript"}
-PLUGINS = {"4198": "archivexl", "7780": "codeware", "4197": "tweakxl"}
+PLUGINS = {"4198": "archivexl", "7780": "codeware", "4197": "tweakxl", "4575": "input_loader"}
 
 
 class NotFound(ValueError):
@@ -102,6 +102,8 @@ def enrich(mods, confirmed):
                 mod["ids"].append(i)
         if not info:
             continue
+        if not info["partial"]:
+            mod["known"] = True
         if info["id"] not in TOOLS and info["id"] not in PLUGINS:
             mod["ids"].append(info["id"])
         for row in info["rows"]:

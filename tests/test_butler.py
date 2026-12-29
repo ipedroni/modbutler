@@ -74,6 +74,21 @@ class Packages(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exige redscript"):
             b.plan(self.scan(), ["Mix"])
 
+    def test_input_loader_bundle(self):
+        files = {"r6/cache/inputContexts.xml":"<contexts/>",
+                 "r6/cache/inputUserMappings.xml":"<mappings/>",
+                 "engine/config/platform/pc/input_loader.ini":"[Input]"}
+        self.add("Alone", files=files)
+        files["red4ext/plugins/input_loader/input_loader.dll"] = "fixture"
+        self.add("Input Loader", files=files)
+        self.add("Unrelated", files={**files, "r6/cache/other.xml":"test"})
+        self.add("Bad", files={**files, "r6/cache/inputContexts.xml":"MZfake"})
+        self.framework("RED4ext")
+        mods = self.scan()
+        self.assertEqual(set(mods), {"Input Loader","RED4ext"})
+        self.assertIn("RED4ext",mods["Input Loader"]["deps"])
+        self.assertEqual(len(b.plan(mods, ["Input Loader","RED4ext"])), 6)
+
     def test_framework_identity(self):
         self.add("CET")
         self.add("Client", {"CET": "1"})

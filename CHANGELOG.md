@@ -1,5 +1,13 @@
 # Histórico de versões do Mod Butler
 
+## v102 — 2026-12-29
+
+- O destaque da interface e do ícone passa a ser laranja avermelhado.
+- Os cartões exibem o nome do mod sem a subpasta. A busca continua aceitando caminhos.
+- Uma lista completa do Nexus vale mesmo sem manifesto local. Os cartões indicam o motivo quando faltam informações.
+- O Input Loader pode incluir os dois XMLs de cache e o INI junto com o plugin.
+- O botão Encerrar usa os estilos de hover e foco da variante outline da coss ui nos dois temas.
+
 ## v101 — 2026-12-29
 
 - Tema claro por padrão e seletor de tema na barra superior. A escolha fica salva neste computador.

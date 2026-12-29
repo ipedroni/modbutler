@@ -285,7 +285,7 @@ function App(){
       const selected=selection.includes(m.name)
       const conflicts=install&&selected?plan?.conflicts?.[m.name]:undefined
       const displayName=m.nexus?.name||m.provides.join(', ')
-      const title=!m.name.includes('/')&&displayName&&mods.filter(d=>(d.nexus?.name||d.provides.join(', '))===displayName).length===1?displayName:m.name
+      const title=displayName||m.name.split('/').pop()
       const state=m.changed?'Arquivo alterado':m.update?'Versão diferente':m.installed?'Instalado':!scan?.gameReady?'Sem verificação':m.found?'Instalação parcial':'Disponível'
       const native=m.files.some(f=>/\.(dll|exe|asi)$/i.test(f))
       const needs=Object.entries(m.deps).map(([n,v])=>{
@@ -295,10 +295,13 @@ function App(){
         return {n,v,options,installed,satisfied:chosen||installed}
       }).sort((a,b)=>Number(a.satisfied)-Number(b.satisfied))
       const pending=needs.filter(d=>!d.satisfied)
-      const incomplete=!m.known||m.nexus?.partial||m.notice==='offline'
+      const manual=m.nexus?.rows.some(row=>!row.enforce)
+      const incomplete=!m.known||m.nexus?.partial||m.notice==='offline'||manual
       const summary=pending.length>1?pending.length+' dependências pendentes'
         :pending.length?'Falta '+(m.remote[pending[0].n]||pending[0].n)
-        :m.notice==='offline'?'Nexus indisponível':m.notice==='missing'?'Sem link do Nexus':incomplete?'Verificação parcial':needs.length?'Dependências atendidas':'Sem dependências obrigatórias'
+        :m.notice==='offline'?'Nexus indisponível':m.notice==='missing'?'Sem link do Nexus'
+        :m.nexus?.partial?'Lista incompleta no Nexus':manual?'Requisitos a conferir no Nexus'
+        :!m.known?'Dependências desconhecidas':needs.length?'Dependências atendidas':'Sem dependências obrigatórias'
       return <Card key={m.name} className={'mod '+(selected?'selected':'')}>
         <label className="row"><Box/><strong title={m.name}>{title}</strong>{m.version&&<small title={m.version}>v{m.version}</small>}
           <Checkbox aria-label={m.name} checked={selected} disabled={!editable} onCheckedChange={value=>change(value?[...selection,m.name]:selection.filter(n=>n!==m.name))}/></label>
@@ -325,7 +328,7 @@ function App(){
           <div><strong>Confira a origem antes de extrair.</strong><br/>Este mod inclui código que o jogo pode executar.</div>
         </div>}
         {(m.known||needs.length>0)&&<h3>Dependências</h3>}
-        {m.known&&!needs.length&&<p>Nenhuma dependência obrigatória identificada.</p>}
+        {m.known&&!needs.length&&<p>{manual?"Veja os requisitos na página do Nexus.":"Nenhuma dependência obrigatória identificada."}</p>}
         {needs.map(({n,v,options,installed,satisfied})=>{
           return <div className="dep" key={n}>
             <p className={satisfied?'':'warn'}><strong>{m.remote[n]||n}{v==='*'?'':' '+v}</strong> · {installed?'instalado':satisfied?'na seleção':'pendente'}</p>
@@ -428,7 +431,7 @@ function App(){
       </DialogPopup>
     </Dialog>
     <footer><div className="wrap bar">{install?<><div aria-live="polite"><strong>{selection.length} {selection.length===1?'mod selecionado':'mods selecionados'}{hidden?' · '+hidden+' fora do filtro':''}{plan?.count?' · '+plan.count+(plan.count===1?' arquivo':' arquivos'):''}</strong>
-      <p id="zip-hint">{blocked||(missing.length?'Há dependências pendentes. Clique em Gerar ZIP para revisar.':plan?.changes?.length?'Atualização · Confira a lista de arquivos antes de extrair.':plan?.warnings.some(w=>w.includes("sem declaração"))?'Verificação parcial. Confira os requisitos nas páginas dos mods.':'O ZIP será salvo junto aos mods. A extração é manual.')}</p></div>
+      <p id="zip-hint">{blocked||(missing.length?'Há dependências pendentes. Clique em Gerar ZIP para revisar.':plan?.changes?.length?'Atualização · Confira a lista de arquivos antes de extrair.':plan?.warnings.some(w=>w.includes("sem declaração"))?'Faltam informações sobre dependências. Confira os mods no Nexus.':'O ZIP será salvo junto aos mods. A extração é manual.')}</p></div>
       <div className="row">{!!selection.length&&<Button disabled={!!busy||!!reading||associating} variant="ghost" onClick={()=>change([])}>Limpar seleção</Button>}<Button className="generate" aria-describedby="zip-hint" disabled={!!blocked} onClick={()=>generate()}><FileArchive/>Gerar ZIP</Button></div></>:<>
         <div aria-live="polite"><strong>{busy||error||result||('Seleção · '+selection.length+(hidden?' · '+hidden+' fora do filtro':''))}</strong>
           <p>Confira o que será retirado antes de confirmar.</p></div>

@@ -1,4 +1,4 @@
-:root.dark{--font-sans:"Segoe UI",sans-serif;--background:#101216;--card:#191c21;--border:#333840;--primary:#ffd360;--primary-foreground:#221b09;--ring:#ffd360;--muted:#262b32;--muted-foreground:#afb6c2}
+:root.dark{--font-sans:"Segoe UI",sans-serif;--background:#101216;--card:#191c21;--border:#333840;--primary:#ff683d;--accent:#ff683d26;--primary-foreground:#22120d;--ring:#ff683d;--muted:#262b32;--muted-foreground:#afb6c2}
 body{font:14px/1.5 var(--font-sans);background:var(--background);color:var(--foreground);margin:0}
 .wrap{width:min(1100px,93%);margin:auto}
 header,footer{background:#16191e;border-bottom:1px solid var(--border)}
@@ -28,7 +28,7 @@ small{padding:2px 8px;background:var(--muted);border-radius:7px}
 .empty,.gridmods{margin-top:16px}
 .empty{align-items:center;text-align:center;gap:10px;padding:38px 15px;border-style:dashed;background:transparent}
 .empty p{max-width:390px;margin-bottom:8px}
-.mark{width:62px;height:62px;background:#302a1c;color:var(--primary);border-radius:18px;margin-bottom:5px}
+.mark{width:62px;height:62px;background:#37221c;color:var(--primary);border-radius:18px;margin-bottom:5px}
 .gridmods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 @media(min-width:1120px){.gridmods{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .dependency-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:0 20px 18px}
@@ -86,11 +86,11 @@ html:has(.library-scroll),body:has(.library-scroll){overflow:hidden;scrollbar-wi
 .mod label,summary{cursor:pointer}
 .mod label>svg{color:var(--primary);flex-shrink:0}
 .mod strong{flex:1;font-size:16px}
-.mod.selected{border-color:var(--primary);background:#24221d}
+.mod.selected{border-color:var(--primary);background:#2e201d}
 details{border-top:1px solid var(--border);padding-top:10px}
 summary{color:var(--foreground)}
-.alert,.success{padding:12px;margin:8px 0;background:#392b1b;border-radius:9px;overflow-wrap:anywhere}
-.alert,.warn{color:#ffce80}
+.alert,.success{padding:12px;margin:8px 0;background:#3b241e;border-radius:9px;overflow-wrap:anywhere}
+.alert,.warn{color:#ffac85}
 .success{background:#17332b;color:#a6edd2}
 footer{position:fixed;bottom:0;left:0;right:0;border-top:1px solid var(--border);padding:18px 0;z-index:5}
 @media(max-width:700px){.path{grid-template-columns:1fr auto;gap:8px}.path label{grid-column:span 2}.game{display:none}main{padding-top:18px;padding-bottom:210px}.folders{padding:12px}.bar{gap:8px}h1{font-size:24px}.verify{gap:2px;flex-wrap:wrap}.local{font-size:11px}}
@@ -106,17 +106,14 @@ footer{position:fixed;bottom:0;left:0;right:0;border-top:1px solid var(--border)
 .theme-toggle [role=switch]{cursor:pointer}
 .theme-toggle [data-unchecked][role=switch]{background:#707783}
 .dark .theme-toggle svg:last-child,.light .theme-toggle svg:first-child{color:var(--primary)}
-.shutdown{cursor:pointer;transition:background-color .15s,color .15s,border-color .15s}
-header .shutdown:enabled:is(:hover,:focus-visible){background:#53252c;color:#ffd7db;border-color:#ea838d}
 :root.dark{color-scheme:dark}
-:root.light{color-scheme:light;--font-sans:"Segoe UI",sans-serif;--background:#f4f5f7;--foreground:#191c21;--card:#fff;--card-foreground:#191c21;--border:#d5dae1;--primary:#855400;--primary-foreground:#fff;--ring:#966100;--muted:#e9ecf0;--muted-foreground:#535c69;--input:#c7cdd5}
+:root.light{color-scheme:light;--font-sans:"Segoe UI",sans-serif;--background:#f4f5f7;--foreground:#191c21;--card:#fff;--card-foreground:#191c21;--border:#d5dae1;--primary:#b93810;--accent:#f7522026;--primary-foreground:#fff;--ring:#c84017;--muted:#e9ecf0;--muted-foreground:#535c69;--input:#c7cdd5}
 .light header,.light footer{background:#fff}
-.light .logo,.light .generate:enabled{background:#ffd360;color:#221b09}
-.light .generate:enabled:hover{background:#ffca3d}
-.light header .shutdown:enabled:is(:hover,:focus-visible){background:#ffebec;color:#a41d32;border-color:#d95a70}
-.light .mark,.light .alert{background:#fff1d3}
-.light .alert,.light .warn{color:#784700}
-.light .mod.selected{background:#fff8e5;border-color:#af7707}
+.light .logo{background:#ff683d;color:#22120d}
+
+.light .mark,.light .alert{background:#ffede6}
+.light .alert,.light .warn{color:#91320f}
+.light .mod.selected{background:#fff2ed;border-color:#e24b1c}
 .light .success{background:#def6ea;color:#165537}
 .light .mod-body .file-group.conflict{background:#fff2f3}
 .light .file-conflict .alert{background:#ffe1e4}

@@ -67,6 +67,11 @@ def file_hash(path):
 HINT = r"r6/config/redsuserhints/[^/]+\.toml"
 CET_MODS = "bin/x64/plugins/cyber_engine_tweaks/mods/"
 NATIVE_PLUGIN = r"red4ext/plugins/(?P<plugin>[^/]+)/(?P=plugin)(?:_rs)?\.dll"
+INPUT_LOADER_FILES = {
+    "r6/cache/inputcontexts.xml",
+    "r6/cache/inputusermappings.xml",
+    "engine/config/platform/pc/input_loader.ini",
+}
 PRIMARY = (
     HINT,
     r"archive/pc/mod/[^/]+\.(?:archive|xl)",
@@ -110,6 +115,8 @@ PLUGIN_CONTENT = {
 
 
 def classify(key, folders, extra):
+    if key in INPUT_LOADER_FILES:
+        return "data" if folders.intersection({"red4ext/plugins/input_loader", "red4ext/plugins/inputloader"}) else "outside"
     if ACTIVE_SUFFIX.search(key.rsplit("/", 1)[-1].rsplit(".", 1)[0]):
         return "blocked"
     if re.fullmatch(NATIVE_PLUGIN, key):
@@ -242,6 +249,10 @@ def inspect_zip(path, game):
         _, extra = framework_info(keys)
         check_tree(keys)
         folders = data_folders(keys)
+        if INPUT_LOADER_FILES.intersection(keys):
+            require(INPUT_LOADER_FILES <= keys and any(
+                f"red4ext/plugins/{plugin}/{plugin}.dll" in keys for plugin in ("input_loader", "inputloader")),
+                "Input Loader incompleto. Use o ZIP com o plugin, os dois XMLs de cache e o arquivo INI.")
         unsupported = {}
         for item in archive.infolist():
             name = item.orig_filename.replace("\\", "/")

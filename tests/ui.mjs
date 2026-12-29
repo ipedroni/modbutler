@@ -70,7 +70,16 @@ try{
    const before=await close.evaluate(el=>getComputedStyle(el).backgroundColor)
    await close.hover()
    await page.waitForTimeout(220)
-   assert.notEqual(await close.evaluate(el=>getComputedStyle(el).backgroundColor),before)
+   const colors=el=>{
+     const style=getComputedStyle(el)
+     return [style.backgroundColor,style.color,style.borderTopColor]
+   }
+   const hovered=await close.evaluate(colors)
+   assert.notEqual(hovered[0],before)
+   const reference=button('Escolher pasta dos mods')
+   await reference.hover()
+   await page.waitForTimeout(220)
+   assert.deepEqual(hovered,await reference.evaluate(colors))
    if(!dark){
      await Promise.all([page.waitForResponse(r=>r.url().endsWith('/theme')),theme.click()])
      await page.reload()
@@ -113,6 +122,7 @@ try{
  await checkGrid(390,1)
  await checkGrid(820,2)
  await checkGrid(1200,3)
+ await page.locator('.mod').filter({hasText:'redscript'}).filter({hasText:'Sem dependências obrigatórias'}).first().waitFor()
  const longCard=page.locator('.mod').filter({hasText:'Neon Long title'})
  const dialog=page.getByRole('dialog')
  async function closeDetails(){
@@ -282,6 +292,7 @@ with zipfile.ZipFile(folder/'Other.zip','w') as z:
  await page.getByRole('checkbox',{name:'Extras/UI/Other'}).waitFor()
  await page.getByLabel('Buscar mods').fill('Extras')
  assert.equal(await page.locator('.mod').count(),1)
+ assert.equal(await page.locator('.mod label strong').innerText(),'Other')
  await page.getByRole('checkbox',{name:'Extras/UI/Other'}).click()
  await page.getByLabel('Buscar mods').fill('')
  await page.getByRole('checkbox',{name:'Hotkeys'}).click()

@@ -17,7 +17,13 @@ Dê dois cliques em **modbutler.cmd**. O navegador abre automaticamente. O termi
 3. Clique em **Gerar ZIP**. Se faltarem dependências, inclua os pacotes compatíveis ou escolha **Gerar ZIP mesmo assim**. Os mods podem não funcionar sem elas. Para resolver conflitos, abra **Ver conflito** e desmarque um dos mods indicados. O pacote é criado junto aos ZIPs de origem. Extraia manualmente apenas no jogo fictício e preserve arquivos existentes.
 4. Clique em **Verificar novamente** e consulte **Desinstalar** para conferir os arquivos encontrados.
 
-O aplicativo procura ZIPs também nas subpastas, sem seguir links ou junções. Busque pelo nome da subpasta ou pelo caminho relativo, como `Extras/UI`. Dois ZIPs com o mesmo nome em pastas diferentes aparecem separadamente. Deixe cada manifesto JSON ao lado do respectivo ZIP. O prefixo `mod-butler-` fica reservado aos pacotes gerados.
+O aplicativo procura ZIPs também nas subpastas, sem seguir links ou junções. Busque pelo nome da subpasta ou pelo caminho relativo, como `Extras/UI`. Os cartões mostram só o nome do mod. Dois ZIPs de mesmo nome em pastas diferentes aparecem separadamente. Passe o mouse sobre o nome para conferir o caminho relativo. Deixe cada manifesto JSON ao lado do respectivo ZIP. O prefixo `mod-butler-` fica reservado aos pacotes gerados.
+
+### Verificação de dependências e destinos
+
+Uma resposta completa do Nexus permite conferir as dependências mesmo sem manifesto local. Se o Nexus devolver uma lista incompleta, ficar indisponível ou incluir notas que exigem interpretação, o cartão informa a limitação. Isso diz respeito aos requisitos do mod. A integridade do ZIP é conferida separadamente.
+
+O [pacote do Input Loader](https://github.com/jackhumbert/cyberpunk2077-input-loader/blob/main/CMakeLists.txt) inclui dois XMLs de cache e um INI. Esses destinos são aceitos em conjunto com o plugin RED4ext correspondente. Outros arquivos nas pastas de cache e configuração continuam sujeitos às regras de destino. A desinstalação preserva os arquivos dessas áreas mistas.
 
 ## Desinstalar e desfazer no Windows
 
