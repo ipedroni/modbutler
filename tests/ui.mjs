@@ -44,7 +44,7 @@ const server=spawn(py,['-I','-B','-c',fixtureServer,'--no-browser'],{stdio:['ign
 let browser
 try{
  const url=String((await once(server.stdout,'data'))[0]).trim()
- browser=await chromium.launch({channel:'msedge',headless:true})
+ browser=await chromium.launch({channel:'msedge',headless:true,ignoreDefaultArgs:['--hide-scrollbars']})
  const page=await browser.newPage({viewport:{width:1200,height:900}})
  page.setDefaultTimeout(6000)
  page.on('pageerror',console.error)
@@ -90,6 +90,7 @@ try{
    await dialog.waitFor({state:'detached'})
  }
  await longCard.getByText('Ver pendências').click()
+ assert.equal(await dialog.getByText('Como identificamos').count(),0)
  const scroll=dialog.locator('[data-slot=scroll-area-viewport]')
  await scroll.evaluate(node=>node.scrollTop=node.scrollHeight)
  assert(await scroll.evaluate(node=>node.scrollTop>0))
@@ -115,12 +116,25 @@ try{
  }
  await checkThumb(dialog.locator('.mod-body'))
  await dialog.getByText(/^Arquivos /).click()
+ const entry=dialog.locator('.files .file-entry').first()
+ await entry.locator('summary').press('Enter')
+ assert(await entry.evaluate(el=>el.open&&el.innerText.includes(el.querySelector('summary').title)))
+ await entry.locator('summary').press('Enter')
  await checkThumb(dialog.locator('.mod-body'))
  await dialog.getByText(/^Arquivos /).click()
  assert.equal(await thumb.evaluate(node=>getComputedStyle(node).width),'5px')
  await closeDetails()
- await page.setViewportSize({width:1200,height:650})
- await checkThumb(page.locator('.library-scroll'))
+ for(const width of [1200,390]){
+   await page.setViewportSize({width,height:650})
+   await checkThumb(page.locator('.library-scroll'))
+   assert(await page.locator('.library-scroll > [data-orientation=vertical]').evaluate(track=>{
+     const rect=track.getBoundingClientRect()
+     const viewport=track.parentElement.querySelector('[data-slot=scroll-area-viewport]')
+     return rect.top===0 && rect.bottom===innerHeight &&
+       document.documentElement.clientWidth===innerWidth && document.documentElement.scrollHeight===innerHeight &&
+       getComputedStyle(viewport).scrollbarWidth==='none'
+   }))
+ }
  await page.setViewportSize({width:1200,height:900})
  await page.locator('.library-scroll > [data-slot=scroll-area-viewport]').evaluate(node=>node.scrollTop=0)
  await page.getByText(/Fora da seleção/).click()
@@ -138,8 +152,8 @@ try{
  await hotkeys.getByRole('alert').filter({hasText:'URL correta'}).waitFor()
  await hotkeys.getByLabel('URL do Nexus para Hotkeys').fill('https://www.nexusmods.com/cyberpunk2077/mods/111')
  await hotkeys.getByText('Salvar URL').click()
- await hotkeys.getByText('Nexus · Hotkeys').waitFor()
- await hotkeys.getByText('Nexus · Hotkeys').click()
+ await hotkeys.getByRole('link',{name:/Hotkeys no Nexus/}).waitFor()
+ assert.equal(await hotkeys.locator('.nexus p').count(),0)
  await hotkeys.getByRole('button',{name:'Trocar página do Nexus'}).click()
  await hotkeys.getByText(/sem alterar seus arquivos/).waitFor()
  await hotkeys.getByRole('button',{name:'Cancelar'}).click()

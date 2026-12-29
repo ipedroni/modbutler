@@ -1,5 +1,13 @@
 # Histórico de versões do Mod Butler
 
+## v081 — 2026-12-29
+
+- A barra de rolagem da tela inicial começa no topo e ocupa toda a altura da janela. A página usa apenas a barra personalizada.
+- Removemos “Como identificamos” dos detalhes das dependências.
+- O aviso de código executável aparece em uma mensagem destacada nos detalhes do mod.
+- As dependências e as observações do Nexus ficam em uma única lista. O link e a opção de trocar a página ficam visíveis.
+- A lista separa os arquivos por linha e abre o caminho completo ao selecionar o nome.
+
 ## v080 — 2026-12-29
 
 - Os cartões passam de 304 para 168 px. Mostram o nome, o estado, o total de arquivos e um resumo das dependências.

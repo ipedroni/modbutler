@@ -78,13 +78,10 @@ function NexusPanel({mod,scanId,disabled,apply,notify,saving}:{saving:(pending:b
     }catch(e){setMessage((e as Error).message)}
     finally{wait(false);notify();saving(false)}
   }
-  return <details className="nexus" open={missing}>
-    <summary>{missing?'Mod não identificado · Informar URL':info?'Nexus · '+info.name:'Nexus indisponível'}</summary>
+  return <section className="nexus" aria-label="Nexus Mods">
+    {!info&&<strong>{missing?'Mod não identificado · Informar URL':'Nexus indisponível'}</strong>}
     {info&&<div>
-      <a href={info.url} rel="noreferrer" target="_blank">{info.name} ↗</a>
-      {info.partial&&<p className="warn">Lista possivelmente incompleta. Confira a página do mod.</p>}
-      {!info.rows.length&&<p>A consulta não retornou requisitos.</p>}
-      {info.rows.map((r,i)=><p key={i}>{r.name} · {r.enforce?'obrigatório':'conferir manualmente'} {r.notes}</p>)}
+      <a href={info.url} rel="noreferrer" target="_blank">{info.name} no Nexus ↗</a>
       {!editing&&<Button variant="ghost" disabled={disabled} onClick={()=>edit(true)}>Trocar página do Nexus</Button>}
     </div>}
     {offline&&<p>Use Verificar novamente para repetir a consulta.</p>}
@@ -96,7 +93,7 @@ function NexusPanel({mod,scanId,disabled,apply,notify,saving}:{saving:(pending:b
       {info&&<Button variant="ghost" disabled={waiting} onClick={()=>{edit(false);setUrl("");setMessage("")}}>Cancelar</Button>}
       {message&&<p role="alert" className="warn">{message}</p>}
     </>}
-  </details>
+  </section>
 }
 function App(){
   const [paths,setPaths]=useState({folder:'',game:''})
@@ -234,26 +231,38 @@ function App(){
               <DialogDescription>{state}{scan?.gameReady&&' · '+m.found+' de '+m.files.length+' no disco'}</DialogDescription>
             </DialogHeader>
         <ScrollArea className="mod-body" role="region" aria-label={"Detalhes de "+m.name}>
-        <p>{m.name}.zip</p>
+        <details className="file-entry"><summary title={m.name+'.zip'}><span>ZIP · {m.name}.zip</span></summary>{m.name}.zip</details>
         {!!m.provides.length&&<p>Fornece <strong>{m.provides.join(', ')}</strong></p>}
-        {native&&install&&<p className="warn">Este mod inclui código que o jogo pode executar. Confira a origem antes de extrair.</p>}
+        {native&&install&&<div className="alert" role="note">
+          <TriangleAlert aria-hidden="true" className="shrink-0"/>
+          <div><strong>Confira a origem antes de extrair.</strong><br/>Este mod inclui código que o jogo pode executar.</div>
+        </div>}
         <h3>Dependências</h3>
         {!m.known&&<p>Não há lista local de requisitos. Confira a página do mod.</p>}
-        {m.known&&!needs.length&&<p>Sem dependências obrigatórias.</p>}
+        {m.known&&!needs.length&&<p>Nenhuma dependência obrigatória identificada.</p>}
         {needs.map(({n,v,options,installed,satisfied})=>{
           return <div className="dep" key={n}>
             <p className={satisfied?'':'warn'}><strong>{m.remote[n]||n}{v==='*'?'':' '+v}</strong> · {installed?'instalado':satisfied?'na seleção':'pendente'}</p>
-            <details><summary>Como identificamos</summary>{m.remote[n]?"Nexus Mods · "+n:m.evidence[n]?'Arquivo '+m.evidence[n]:'Lista de requisitos do ZIP'}</details>
             {!satisfied&&install&&(!options.length?<p>Adicione o ZIP à pasta e clique em Verificar novamente.</p>:options.map(k=>
               <Button key={k} title={k} variant="outline" disabled={!editable} onClick={()=>change([...selection,k])}>Selecionar {options.length===1?(m.remote[n]||n):k}</Button>))}
           </div>
         })}
+        {install&&m.nexus?.rows.filter(row=>!row.enforce).map((row,i)=>
+          <p key={i}>Confira no Nexus se precisa de <strong>{row.name}</strong>. {row.notes}</p>)}
+        {install&&m.nexus?.partial&&<p className="warn">A lista pode estar incompleta. Confira a página do mod.</p>}
         {install&&m.notice==="offline"&&<p className="warn">{m.nexus?"Nexus indisponível. Usando a última consulta salva.":"Nexus indisponível. Apenas a análise local foi feita."}</p>}
         {install&&scan&&<NexusPanel saving={setAssociating} notify={notify} key={scan.id} mod={m} scanId={scan.id} disabled={!!busy||!!reading||associating} apply={next=>{
           change(selection.filter(n=>next.mods.some(d=>d.name===n&&d.sha===mods.find(x=>x.name===n)?.sha)))
           setScan(next);setTime(new Date().toLocaleTimeString("pt-BR"))
         }}/>}
-        <details className="files"><summary>Arquivos ({m.files.length})</summary>{m.files.map(f=><div key={f}>{f}</div>)}<p>SHA-256 do ZIP</p><code>{m.sha}</code></details>
+        <details className="files">
+          <summary>Arquivos ({m.files.length})</summary>
+          {m.files.map(f=><details className="file-entry" key={f}>
+            <summary title={f}><span>{f.split('/').pop()}</span></summary>
+            {f}
+          </details>)}
+          <p>SHA-256 do ZIP</p><code>{m.sha}</code>
+        </details>
         </ScrollArea>
           </DialogPopup>
         </Dialog>
