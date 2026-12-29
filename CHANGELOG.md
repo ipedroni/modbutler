@@ -1,5 +1,11 @@
 # Histórico de versões do Mod Butler
 
+## v051 — 2026-12-29
+
+- Corrigimos a rejeição de licenças em pastas de scripts e plugins, arquivos TOML vazios em redsUserHints, acu_rs.dll no ACU e scc_lib.dll no pacote redscript.
+- A lista de ZIPs bloqueados mostra até dez caminhos incompatíveis por pacote. Os arquivos originais permanecem intactos.
+- **Trocar página do Nexus** substitui **Corrigir associação**. A ação permite trocar a página usada para consultar requisitos ou cancelar a edição.
+
 ## v050 — 2026-12-29
 
 - A interface salva os caminhos após uma leitura válida e relê as pastas automaticamente ao abrir. A seleção de mods começa vazia.

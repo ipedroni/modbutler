@@ -45,13 +45,15 @@ function NexusPanel({mod,scanId,disabled,apply}:{mod:Mod;scanId:string;disabled:
       {info.partial&&<p className="warn">Lista possivelmente incompleta. Confira a página do mod.</p>}
       {!info.rows.length&&<p>A consulta não retornou requisitos.</p>}
       {info.rows.map((r,i)=><p key={i}>{r.name} · {r.enforce?'obrigatório':'conferir manualmente'} {r.notes}</p>)}
-      {!editing&&<Button variant="outline" disabled={disabled} onClick={()=>edit(true)}>Corrigir associação</Button>}
+      {!editing&&<Button variant="ghost" disabled={disabled} onClick={()=>edit(true)}>Trocar página do Nexus</Button>}
     </div>}
     {offline&&<p>Use Verificar novamente para repetir a consulta.</p>}
     {editing&&<>
+      <p>{info?"Se a página for de outro mod, cole o link correto. Isso atualiza os requisitos deste ZIP sem alterar seus arquivos.":"Cole o link da página deste mod para consultar os requisitos."}</p>
       <Input aria-label={'URL do Nexus para '+mod.name} placeholder="Cole a URL do mod no Nexus" value={url} disabled={waiting||disabled}
         onChange={e=>{setUrl(e.target.value);setMessage('')}}/>
       <Button variant="outline" disabled={waiting||disabled||!url.trim()} onClick={save}>{waiting?'Consultando…':'Salvar URL'}</Button>
+      {info&&<Button variant="ghost" disabled={waiting} onClick={()=>{edit(false);setUrl("");setMessage("")}}>Cancelar</Button>}
       {message&&<p role="alert" className="warn">{message}</p>}
     </>}
   </details>
@@ -141,7 +143,7 @@ function App(){
     </div>
     {install&&review.length>0&&<details className="review" open={!visible.length}>
       <summary>Fora da seleção ({review.length}) · Ver motivos</summary>
-      <p>Esses ZIPs ficaram de fora por inteiro. Confira o motivo antes de tentar outra versão do mod.</p>
+      <p>O Mod Butler deixou cada ZIP de fora para evitar uma instalação incompleta. Os arquivos originais continuam intactos.</p>
       {review.map(i=><div key={i.name}><strong>{i.name}</strong><p>{i.reason}</p></div>)}
     </details>}
     {!install&&<p className="alert">A retirada de arquivos ainda está desativada. Você pode conferir os arquivos encontrados.</p>}

@@ -61,11 +61,16 @@ def file_hash(path):
         return digest(stream, os.fstat(stream.fileno()).st_size)
 
 
+LICENSE = r"(?:license|third_party_licenses)(?:\.md|\.txt)?"
+HINT = r"r6/config/redsuserhints/[^/]+\.toml"
 FORMATS = (
-    r"r6/config/redsuserhints/[^/]+\.toml",
+    HINT,
+    r"red4ext/plugins/acu/acu_rs\.dll",
+    rf"r6/scripts/(?:[^/]+/)+{LICENSE}",
+    rf"red4ext/plugins/(?:archivexl|codeware|tweakxl|cyberwareex|inputloader|acu)/{LICENSE}",
     r"bin/x64/plugins/cyber_engine_tweaks/mods/appearancechangeunlocker/character-presets/(?:[^/]+/)*[^/]+\.acu\.preset",
     r"red4ext/plugins/(?P<plugin>archivexl|codeware|tweakxl|cyberwareex|inputloader)/(?P=plugin)\.dll",
-    r"red4ext/plugins/(?:archivexl|codeware|tweakxl|cyberwareex|inputloader)/(?:license(?:\.txt|\.md)?|readme\.md|[^/]+\.(?:toml|yaml|yml|json|reds|pdb))",
+    r"red4ext/plugins/(?:archivexl|codeware|tweakxl|cyberwareex|inputloader)/(?:readme\.md|[^/]+\.(?:toml|yaml|yml|json|reds|pdb))",
     r"archive/pc/mod/[^/]+\.(?:archive|xl)",
     r"r6/scripts/(?:[^/]+/)*[^/]+\.reds",
     r"r6/tweaks/(?:[^/]+/)*[^/]+\.(?:yaml|yml|tweak)",
@@ -79,6 +84,7 @@ FRAMEWORKS = {
     "CET": (
         {"bin/x64/version.dll", "bin/x64/plugins/cyber_engine_tweaks.asi", "bin/x64/global.ini"},
         (r"bin/x64/license(?:-exception|-mit)?",
+         rf"bin/x64/plugins/cyber_engine_tweaks/scripts/(?:[^/]+/)*{LICENSE}",
          r"bin/x64/plugins/cyber_engine_tweaks\.pdb",
          r"bin/x64/plugins/cyber_engine_tweaks/(?:thirdparty_licenses|tweakdb/(?:usedhashes|tweakdbstr)\.kark)",
          r"bin/x64/plugins/cyber_engine_tweaks/(?:fonts|scripts)/(?:[^/]+/)*[^/]+\.(?:lua|ttf|otf|txt|json|md)")),
@@ -88,7 +94,7 @@ FRAMEWORKS = {
          r"bin/x64/(?:winmm|red4ext\.loader)\.pdb")),
     "redscript": (
         {"engine/tools/scc.exe", "engine/config/base/scripts.ini"},
-        (r"engine/tools/scc\.pdb",)),
+        (r"engine/tools/scc\.pdb", r"engine/tools/scc_lib\.dll")),
 }
 ALIASES = {name.lower(): name for name in FRAMEWORKS}
 ALIASES.update({"cyber engine tweaks": "CET", "cyber_engine_tweaks": "CET"})
@@ -165,6 +171,7 @@ def inspect_zip(path, game):
         keys = {(n.partition("/")[2] if wrap else n).casefold() for n in names if not n.endswith("/")}
         _, extra = framework_info(keys)
         formats = (*FORMATS, *extra)
+        unsupported = []
         for item in archive.infolist():
             name = item.orig_filename.replace("\\", "/")
             mode = stat.S_IFMT(item.external_attr >> 16)
@@ -177,8 +184,9 @@ def inspect_zip(path, game):
             if wrap:
                 name = name.partition("/")[2]
             key = name.casefold()
-            require(any(re.fullmatch(pattern, key) for pattern in formats)
-                    and mode != stat.S_IFDIR, f"Caminho sem suporte para o ZIP consolidado: {name}")
+            if mode == stat.S_IFDIR or not any(re.fullmatch(pattern, key) for pattern in formats):
+                unsupported.append(name)
+                continue
             require(key not in files, f"Caminho duplicado: {name}")
             total += item.file_size
             require(total <= MAX_BYTES, "O ZIP ultrapassa 2 GiB após a extração.")
@@ -190,7 +198,8 @@ def inspect_zip(path, game):
                         f"Expansão acima do limite para ArchiveXL: {name}")
             else:
                 require(not excess, f"Expansão acima do limite de 200 vezes: {name}")
-            require(item.file_size or key.endswith(".xl"), f"Arquivo vazio: {name}")
+            require(item.file_size or key.endswith(".xl") or re.fullmatch(HINT, key),
+                    f"O arquivo está vazio e não pode ser incluído: {name}")
             with archive.open(item) as source:
                 sha = digest(source, item.file_size)
             dest = local(game / name, missing=True) if game else None
@@ -199,6 +208,10 @@ def inspect_zip(path, game):
                 same = (dest.is_file() and dest.stat().st_size == item.file_size
                         and file_hash(dest) == sha)
             files[key] = (name, item.filename, item.file_size, sha, same)
+    if unsupported:
+        examples = " · ".join(unsupported[:10])
+        suffix = f" e mais {len(unsupported) - 10}" if len(unsupported) > 10 else ""
+        raise ValueError(f"O Mod Butler ainda não reconhece estes caminhos ({len(unsupported)}): {examples}{suffix}")
     require(files, "ZIP vazio")
     return files
 

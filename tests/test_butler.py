@@ -87,6 +87,46 @@ class Packages(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exige CET"):
             b.plan(self.scan(), ["Client", "CET A"])
 
+    def test_reported_zip_layouts(self):
+        cases = {
+            "ACU": ["red4ext/plugins/ACU/acu_rs.dll"],
+            "ArchiveXL": ["red4ext/plugins/ArchiveXL/ArchiveXL.dll",
+                          "r6/config/redsUserHints/ArchiveXL.toml"],
+            "CET": ["bin/x64/plugins/cyber_engine_tweaks/scripts/json/LICENSE",
+                    "bin/x64/global.ini", "bin/x64/version.dll", "bin/x64/plugins/cyber_engine_tweaks.asi"],
+            "Codeware": ["red4ext/plugins/Codeware/THIRD_PARTY_LICENSES",
+                         "red4ext/plugins/Codeware/Codeware.dll"],
+            "Cyberware-EX": ["r6/scripts/CyberwareEx/LICENSE", "r6/scripts/CyberwareEx/mod.reds"],
+            "Equipment-EX": ["r6/scripts/EquipmentEx/LICENSE", "r6/scripts/EquipmentEx/mod.reds"],
+            "redscript": ["engine/tools/scc_lib.dll", "engine/tools/scc.exe", "engine/config/base/scripts.ini"],
+            "TweakXL": ["red4ext/plugins/TweakXL/THIRD_PARTY_LICENSES", "red4ext/plugins/TweakXL/TweakXL.dll"],
+            "RED4ext": ["bin/x64/winmm.dll", "red4ext/RED4ext.dll"],
+        }
+        expected = {}
+        for name, paths in cases.items():
+            entries = {p: b"" if p.endswith(".toml") else b"fixture" for p in paths}
+            expected.update(entries)
+            self.add(name, files=entries)
+        mods = self.scan()
+        self.assertCountEqual(mods, cases)
+        self.assertIn("RED4ext", mods["ACU"]["deps"])
+        b.generate(self.folder, self.game, list(cases), self.out, mods)
+        with ZipFile(self.out) as z:
+            self.assertEqual({n: z.read(n) for n in z.namelist()}, expected)
+
+    def test_restricted_auxiliary_files(self):
+        for i, name in enumerate(["engine/tools/scc_lib.dll", "red4ext/plugins/ACU/other.dll",
+                                  "bin/x64/plugins/cyber_engine_tweaks/scripts/json/LICENSE",
+                                  "r6/config/LICENSE", "r6/scripts/demo/LICENSE.exe"]):
+            self.add(str(i), files={name: "fixture"})
+        self.add("Empty", files={"red4ext/plugins/ACU/acu_rs.dll": b""})
+        self.add("Unknown", files={"r6/scripts/demo/a.ini": "x", "r6/scripts/demo/b.ini": "y"})
+        rejected = []
+        self.assertFalse(b.catalog(self.folder, self.game, rejected=rejected))
+        reason = next(r["reason"] for r in rejected if r["name"] == "Unknown.zip")
+        self.assertIn("a.ini", reason)
+        self.assertIn("b.ini", reason)
+
     def test_cli(self):
         self.add("A")
         self.add("B")
